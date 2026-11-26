@@ -1,0 +1,451 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --- Enums ---
+
+enum UserRole {
+  TRAVELLER
+  CREATOR
+  ADMIN
+}
+
+enum CreatorStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum TripStatus {
+  DRAFT
+  PUBLISHED
+  SOLD_OUT
+  CLOSED
+}
+
+enum MediaType {
+  COVER
+  GALLERY
+}
+
+enum ItinerarySource {
+  AI
+  CREATOR
+  CUSTOM
+}
+
+enum ReservationStatus {
+  ACTIVE
+  EXPIRED
+  CONVERTED
+}
+
+enum BookingStatus {
+  RESERVED
+  PENDING_PAYMENT
+  PARTIALLY_PAID
+  FULLY_PAID
+  EXPIRED
+  CANCELLED
+  REFUNDED
+  COMPLETED
+}
+
+enum PaymentType {
+  DEPOSIT
+  BALANCE
+  FULL
+  REFUND
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum GroupMemberRole {
+  HOST
+  TRAVELLER
+}
+
+enum GuideVisibility {
+  PRIVATE
+  LINK
+}
+
+enum PlannerStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+}
+
+enum NotificationChannel {
+  EMAIL
+  WHATSAPP
+  SMS
+  IN_APP
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+enum TripEventType {
+  VIEW
+  WHATSAPP_CLICK
+}
+
+// --- Models ---
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  phone         String?  @unique
+  passwordHash  String?  @map("password_hash")
+  role          UserRole @default(TRAVELLER)
+  emailVerified Boolean  @default(false) @map("email_verified")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  creatorProfile  CreatorProfile?
+  itineraries     Itinerary[]
+  reservations    Reservation[]
+  bookings        Booking[]
+  groupMembers    GroupMember[]
+  groupMessages   GroupMessage[]
+  guides          Guide[]
+  plannerRequests PlannerRequest[]
+  notifications   Notification[]
+  auditLogs       AuditLog[]       @relation("AuditActor")
+
+  @@map("users")
+}
+
+model CreatorProfile {
+  id               String        @id @default(cuid())
+  userId           String        @unique @map("user_id")
+  handle           String        @unique
+  bio              String?       @db.Text
+  socialLinks      Json          @map("social_links")
+  whatsappNumber   String        @map("whatsapp_number")
+  followers        Int           @default(0)
+  status           CreatorStatus @default(PENDING)
+  payoutAccountRef String?       @map("payout_account_ref")
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trips Trip[]
+
+  @@map("creator_profiles")
+}
+
+model Operator {
+  id       String  @id @default(cuid())
+  name     String
+  contact  String
+  regions  Json
+  verified Boolean @default(false)
+
+  trips Trip[]
+
+  @@map("operators")
+}
+
+model Trip {
+  id                 String     @id @default(cuid())
+  creatorId          String     @map("creator_id")
+  operatorId         String?    @map("operator_id")
+  slug               String     @unique
+  title              String
+  destination        String
+  startDate          DateTime   @map("start_date") @db.Date
+  endDate            DateTime   @map("end_date") @db.Date
+  description        String     @db.Text
+  pricePerSlot       Decimal    @map("price_per_slot") @db.Decimal(10, 2)
+  depositAmount      Decimal?   @map("deposit_amount") @db.Decimal(10, 2)
+  totalSlots         Int        @map("total_slots")
+  slotsLeft          Int        @map("slots_left")
+  bookingDeadline    DateTime?  @map("booking_deadline")
+  cancellationPolicy String?    @map("cancellation_policy") @db.Text
+  status             TripStatus @default(DRAFT)
+  createdAt          DateTime   @default(now()) @map("created_at")
+  updatedAt          DateTime   @updatedAt @map("updated_at")
+
+  creator      CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  operator     Operator?      @relation(fields: [operatorId], references: [id], onDelete: SetNull)
+  media        TripMedia[]
+  costs        TripCost[]
+  itineraries  Itinerary[]
+  reservations Reservation[]
+  bookings     Booking[]
+  tripGroup    TripGroup?
+  events       TripEvent[]
+
+  @@map("trips")
+}
+
+model TripMedia {
+  id       String    @id @default(cuid())
+  tripId   String    @map("trip_id")
+  url      String
+  type     MediaType @default(GALLERY)
+  position Int       @default(0)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@map("trip_media")
+}
+
+model TripCost {
+  id       String  @id @default(cuid())
+  tripId   String  @map("trip_id")
+  category String
+  amount   Decimal @db.Decimal(10, 2)
+  notes    String? @db.Text
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@map("trip_costs")
+}
+
+model Itinerary {
+  id               String          @id @default(cuid())
+  ownerUserId      String?         @map("owner_user_id")
+  tripId           String?         @map("trip_id")
+  plannerRequestId String?         @map("planner_request_id")
+  source           ItinerarySource
+  style            String?
+  title            String?
+  summary          String?         @db.Text
+  destination      String
+  daysCount        Int             @map("days_count")
+  totalCostMin     Decimal         @map("total_cost_min") @db.Decimal(10, 2)
+  totalCostMax     Decimal         @map("total_cost_max") @db.Decimal(10, 2)
+
+  owner          User?           @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+  trip           Trip?           @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  plannerRequest PlannerRequest? @relation(fields: [plannerRequestId], references: [id], onDelete: Cascade)
+  days           ItineraryDay[]
+  guides         Guide[]
+
+  @@map("itineraries")
+}
+
+model ItineraryDay {
+  id          String  @id @default(cuid())
+  itineraryId String  @map("itinerary_id")
+  dayNumber   Int     @map("day_number")
+  title       String
+  notes       String? @db.Text
+
+  itinerary Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+  stops     Stop[]
+
+  @@unique([itineraryId, dayNumber])
+  @@map("itinerary_days")
+}
+
+model Stop {
+  id           String  @id @default(cuid())
+  dayId        String  @map("day_id")
+  placeId      String? @map("place_id")
+  name         String
+  lat          Float?
+  lng          Float?
+  startTime    String? @map("start_time")
+  durationMin  Int     @map("duration_min")
+  costEstimate Decimal @default(0) @map("cost_estimate") @db.Decimal(10, 2)
+  notes        String? @db.Text
+  position     Int
+
+  day   ItineraryDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  place Place?       @relation(fields: [placeId], references: [id], onDelete: SetNull)
+
+  @@map("stops")
+}
+
+model Place {
+  id              String   @id @default(cuid())
+  externalPlaceId String   @unique @map("external_place_id")
+  name            String
+  lat             Float
+  lng             Float
+  category        String?
+  verifiedAt      DateTime @default(now()) @map("verified_at")
+
+  stops Stop[]
+
+  @@map("places")
+}
+
+model Reservation {
+  id         String            @id @default(cuid())
+  tripId     String            @map("trip_id")
+  userId     String            @map("user_id")
+  slotsCount Int               @map("slots_count")
+  expiresAt  DateTime          @map("expires_at")
+  status     ReservationStatus @default(ACTIVE)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("reservations")
+}
+
+model Booking {
+  id          String        @id @default(cuid())
+  tripId      String        @map("trip_id")
+  userId      String        @map("user_id")
+  slotsCount  Int           @map("slots_count")
+  totalAmount Decimal       @map("total_amount") @db.Decimal(10, 2)
+  amountPaid  Decimal       @default(0) @map("amount_paid") @db.Decimal(10, 2)
+  status      BookingStatus @default(PENDING_PAYMENT)
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  trip       Trip                @relation(fields: [tripId], references: [id], onDelete: Restrict)
+  user       User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  travellers BookingTraveller[]
+  payments   Payment[]
+
+  @@map("bookings")
+}
+
+model BookingTraveller {
+  id               String @id @default(cuid())
+  bookingId        String @map("booking_id")
+  name             String
+  age              Int
+  phone            String
+  emergencyContact String @map("emergency_contact")
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@map("booking_travellers")
+}
+
+model Payment {
+  id         String        @id @default(cuid())
+  bookingId  String        @map("booking_id")
+  gatewayRef String        @unique @map("gateway_ref")
+  amount     Decimal       @db.Decimal(10, 2)
+  type       PaymentType
+  status     PaymentStatus @default(PENDING)
+  createdAt  DateTime      @default(now()) @map("created_at")
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@map("payments")
+}
+
+model TripGroup {
+  id           String  @id @default(cuid())
+  tripId       String  @unique @map("trip_id")
+  whatsappLink String? @map("whatsapp_link")
+
+  trip     Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  members  GroupMember[]
+  messages GroupMessage[]
+
+  @@map("trip_groups")
+}
+
+model GroupMember {
+  id      String          @id @default(cuid())
+  groupId String          @map("group_id")
+  userId  String          @map("user_id")
+  role    GroupMemberRole @default(TRAVELLER)
+
+  group TripGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@map("group_members")
+}
+
+model GroupMessage {
+  id        String   @id @default(cuid())
+  groupId   String   @map("group_id")
+  userId    String   @map("user_id")
+  body      String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+
+  group TripGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("group_messages")
+}
+
+model Guide {
+  id          String          @id @default(cuid())
+  userId      String          @map("user_id")
+  itineraryId String          @map("itinerary_id")
+  title       String
+  visibility  GuideVisibility @default(PRIVATE)
+  shareToken  String?         @unique @map("share_token")
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itinerary Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+
+  @@map("guides")
+}
+
+model PlannerRequest {
+  id              String        @id @default(cuid())
+  userId          String        @map("user_id")
+  preferencesJson Json          @map("preferences_json")
+  status          PlannerStatus @default(QUEUED)
+  error           String?       @db.Text
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itineraries Itinerary[]
+
+  @@map("planner_requests")
+}
+
+model Notification {
+  id      String              @id @default(cuid())
+  userId  String              @map("user_id")
+  type    String
+  channel NotificationChannel
+  status  NotificationStatus  @default(QUEUED)
+  sentAt  DateTime?           @map("sent_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String   @map("actor_id")
+  action    String
+  entity    String
+  entityId  String   @map("entity_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  actor User @relation("AuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@map("audit_log")
+}
+
+model TripEvent {
+  id        String        @id @default(cuid())
+  tripId    String        @map("trip_id")
+  type      TripEventType
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@map("trip_events")
+}
