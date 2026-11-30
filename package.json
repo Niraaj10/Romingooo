@@ -1,0 +1,21 @@
+{
+  "name": "creator-trips",
+  "private": true,
+  "packageManager": "pnpm@9.12.0",
+  "scripts": {
+    "dev": "pnpm --parallel --stream dev",
+    "dev:client": "pnpm --filter @trips/client dev",
+    "dev:server": "pnpm --filter @trips/server dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "db:generate": "pnpm --filter @trips/server db:generate",
+    "db:migrate": "pnpm --filter @trips/server db:migrate",
+    "db:studio": "pnpm --filter @trips/server db:studio",
+    "db:seed": "pnpm --filter @trips/server db:seed"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}
