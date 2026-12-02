@@ -188,6 +188,7 @@ export default function HomeSection({
       <section className="hj-hero" data-spy="home" id="hj-home" style={{ height }}>
         <div className="hj-hero-bg" ref={heroBg}>
           <img
+            className=""
             src={assetBase + "hero.webp"}
             alt="Snow peaks at dawn above dark forested ridges"
             width={1600}
