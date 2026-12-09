@@ -1,0 +1,73 @@
+import type { HostedBatch, TravelerLead } from "./types";
+
+export const INITIAL_HOSTED_BATCHES: HostedBatch[] = [
+  {
+    id: "batch_01",
+    slug: "winter-spiti-white-expedition",
+    title: "White Spiti & Snow Leopard Trail",
+    region: "Spiti Valley, HP",
+    category: "Himalayas",
+    departureDate: "18 Jan 2027",
+    days: 7,
+    priceInr: 18500,
+    bookedSeats: 9,
+    totalSeats: 12,
+    status: "Filling Fast",
+  },
+  {
+    id: "batch_02",
+    slug: "winter-spiti-white-expedition",
+    title: "White Spiti & Snow Leopard Trail — Batch 02",
+    region: "Spiti Valley, HP",
+    category: "Himalayas",
+    departureDate: "04 Feb 2027",
+    days: 7,
+    priceInr: 18500,
+    bookedSeats: 5,
+    totalSeats: 12,
+    status: "Live",
+  },
+  {
+    id: "batch_03",
+    slug: "mewar-lakes-leopard-hills",
+    title: "Kinnaur Apple Blossom & Sangla Valley",
+    region: "Kinnaur, HP",
+    category: "Himalayas",
+    departureDate: "28 Mar 2027",
+    days: 5,
+    priceInr: 13900,
+    bookedSeats: 10,
+    totalSeats: 10,
+    status: "Sold Out",
+  },
+];
+
+export const INITIAL_TRAVELER_LEADS: TravelerLead[] = [
+  {
+    id: "lead_01",
+    travelerName: "Ananya Deshmukh",
+    phone: "+91 98230 11420",
+    batchTitle: "White Spiti & Snow Leopard Trail",
+    seatsRequested: 2,
+    requestedAt: "18 mins ago",
+    status: "New",
+  },
+  {
+    id: "lead_02",
+    travelerName: "Rohan Kulkarni",
+    phone: "+91 97654 88210",
+    batchTitle: "White Spiti & Snow Leopard Trail",
+    seatsRequested: 1,
+    requestedAt: "3 hours ago",
+    status: "Confirmed",
+  },
+  {
+    id: "lead_03",
+    travelerName: "Sneha & Siddharth",
+    phone: "+91 99210 55419",
+    batchTitle: "White Spiti — Batch 02",
+    seatsRequested: 2,
+    requestedAt: "Yesterday",
+    status: "Follow-up",
+  },
+];
