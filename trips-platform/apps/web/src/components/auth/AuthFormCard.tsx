@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type {
   AccountRole,
   AuthMode,
@@ -14,12 +14,16 @@ export function AuthFormCard({
   onLogin,
   onRegister,
   onGoogleAuth,
+  googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID,
+  onGoogleCredential,
 }: {
   mode: AuthMode;
   onModeChange: (mode: AuthMode) => void;
   onLogin?: (values: LoginFormValues) => Promise<void> | void;
   onRegister?: (values: RegisterFormValues) => Promise<void> | void;
   onGoogleAuth?: (mode: AuthMode) => Promise<void> | void;
+  googleClientId?: string;
+  onGoogleCredential?: (idToken: string, mode: AuthMode) => Promise<void> | void;
 }) {
   const [role, setRole] = useState<AccountRole>("traveler");
   const [fullName, setFullName] = useState("");
@@ -28,9 +32,83 @@ export function AuthFormCard({
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const googleBtnHostRef = useRef<HTMLDivElement | null>(null);
 
   const isRegister = mode === "register";
+
+  // Mount Google's official button inside a transparent overlay so clicks always open the account chooser
+  useEffect(() => {
+    if (!googleClientId || !onGoogleCredential || !googleBtnHostRef.current) return;
+
+    let cancelled = false;
+    const renderGoogleOverlay = () => {
+      if (cancelled || !window.google?.accounts?.id || !googleBtnHostRef.current) return;
+
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: async ({ credential }) => {
+          if (!credential) {
+            setError("Google did not return a sign-in credential.");
+            return;
+          }
+          try {
+            setError(null);
+            setGoogleLoading(true);
+            await onGoogleCredential(credential, mode);
+          } catch (err) {
+            setError(
+              err instanceof Error ? err.message : "Google sign-in failed. Please try again."
+            );
+          } finally {
+            setGoogleLoading(false);
+          }
+        },
+      });
+
+      googleBtnHostRef.current.innerHTML = "";
+      window.google.accounts.id.renderButton(googleBtnHostRef.current, {
+        type: "standard",
+        theme: "outline",
+        size: "large",
+        width: googleBtnHostRef.current.offsetWidth || 440,
+      });
+    };
+
+    if (window.google?.accounts?.id) {
+      renderGoogleOverlay();
+    } else {
+      const timer = window.setInterval(() => {
+        if (window.google?.accounts?.id) {
+          window.clearInterval(timer);
+          renderGoogleOverlay();
+        }
+      }, 200);
+      return () => {
+        cancelled = true;
+        window.clearInterval(timer);
+      };
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [googleClientId, onGoogleCredential, mode]);
+
+  const handleFallbackGoogleClick = async () => {
+    setError(null);
+    try {
+      setGoogleLoading(true);
+      await onGoogleAuth?.(mode);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Google Sign-In could not be started."
+      );
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -107,7 +185,7 @@ export function AuthFormCard({
         </p>
       </div>
 
-      {/* Sliding Ink-Pill Mode Switcher (matches landing navbar pill) */}
+      {/* Sliding Ink-Pill Mode Switcher */}
       <div
         className="relative mb-6 grid grid-cols-2 rounded-full bg-[#f2f3f5] dark:bg-[#171c26] p-1.5"
         role="tablist"
@@ -153,32 +231,44 @@ export function AuthFormCard({
         </button>
       </div>
 
-      {/* Google OAuth Button */}
-      <button
-        type="button"
-        onClick={() => onGoogleAuth?.(mode)}
-        className="group flex h-[52px] w-full items-center justify-center gap-3 rounded-[18px] bg-white dark:bg-[#141922] px-4 text-[14px] font-medium text-[#0f141c] dark:text-[#eef0f4] ring-1 ring-[#e7e8eb] dark:ring-[#222836] transition-all duration-300 hover:bg-[#f2f3f5]/70 dark:hover:bg-[#1a2234] hover:ring-[#0f141c]/25"
-      >
-        <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden="true">
-          <path
-            fill="#4285F4"
-            d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82Z"
+      {/* Google OAuth Button (Custom UI + Native GSI Click Overlay) */}
+      <div className="relative h-[52px] w-full overflow-hidden rounded-[18px]">
+        <button
+          type="button"
+          disabled={googleLoading}
+          onClick={handleFallbackGoogleClick}
+          className="group flex h-full w-full items-center justify-center gap-3 rounded-[18px] bg-white dark:bg-[#141922] px-4 text-[14px] font-medium text-[#0f141c] dark:text-[#eef0f4] ring-1 ring-[#e7e8eb] dark:ring-[#222836] transition-all duration-300 hover:bg-[#f2f3f5]/70 dark:hover:bg-[#1a2234] hover:ring-[#0f141c]/25 disabled:opacity-60"
+        >
+          <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden="true">
+            <path
+              fill="#4285F4"
+              d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82Z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24Z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09Z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96Z"
+            />
+          </svg>
+          <span>{googleLoading ? "Connecting to Google..." : "Continue with Google"}</span>
+        </button>
+
+        {/* Invisible official Google button on top to bypass One Tap cooldowns */}
+        {googleClientId && onGoogleCredential && (
+          <div
+            ref={googleBtnHostRef}
+            aria-hidden="true"
+            className="absolute inset-0 z-10 flex items-center justify-center opacity-[0.001] cursor-pointer [&>div]:w-full [&_iframe]:!w-full [&_iframe]:!h-[52px]"
           />
-          <path
-            fill="#34A853"
-            d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24Z"
-          />
-          <path
-            fill="#FBBC05"
-            d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09Z"
-          />
-          <path
-            fill="#EA4335"
-            d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96Z"
-          />
-        </svg>
-        Continue with Google
-      </button>
+        )}
+      </div>
 
       {/* Subtle Hairline Divider */}
       <div className="my-5 flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.06em] text-[#8b919b]">

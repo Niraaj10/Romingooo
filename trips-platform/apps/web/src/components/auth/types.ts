@@ -25,6 +25,33 @@ export type AuthPageProps = {
   onLogin?: (values: LoginFormValues) => Promise<void> | void;
   /** Callback when user submits Create Account */
   onRegister?: (values: RegisterFormValues) => Promise<void> | void;
-  /** Callback when user clicks Continue with Google */
+  /** Fallback callback if Google SDK script isn't ready yet */
   onGoogleAuth?: (mode: AuthMode) => Promise<void> | void;
+  /** Callback when Google Identity Services returns a verified ID token */
+  onGoogleCredential?: (idToken: string, mode: AuthMode) => Promise<void> | void;
 };
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (config: {
+            client_id: string;
+            callback: (response: { credential?: string }) => void;
+          }) => void;
+          prompt: () => void;
+          renderButton: (
+            parent: HTMLElement,
+            options: {
+              type?: "standard" | "icon";
+              theme?: "outline" | "filled_blue" | "filled_black";
+              size?: "large" | "medium" | "small";
+              width?: number;
+            }
+          ) => void;
+        };
+      };
+    };
+  }
+}

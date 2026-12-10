@@ -13,6 +13,7 @@ export default function AuthPage({
   onLogin,
   onRegister,
   onGoogleAuth,
+  onGoogleCredential,
 }: AuthPageProps) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
 
@@ -69,6 +70,7 @@ export default function AuthPage({
               onLogin={onLogin}
               onRegister={onRegister}
               onGoogleAuth={onGoogleAuth}
+              onGoogleCredential={onGoogleCredential}
             />
           </div>
 
