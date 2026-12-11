@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  MOCK_BOOKED_TRIPS,
-  MOCK_SAVED_ITINERARIES,
   UserProfileSection,
   type UserProfile,
+  type UserSavedItinerary,
 } from "@/components/profile";
 import { apiRequest } from "@/lib/api/client";
+import { plannerApi } from "@/lib/api/planner";
 import { toUiUserProfile, useAuthStore } from "@/store/useAuthStore";
 
 export default function ProfilePage() {
@@ -18,16 +18,38 @@ export default function ProfilePage() {
   const setUser = useAuthStore((s) => s.setUser);
   const logout = useAuthStore((s) => s.logout);
 
+  const [savedItineraries, setSavedItineraries] = useState<UserSavedItinerary[]>([]);
+
   useEffect(() => {
     if (hasHydrated && !user) {
       router.replace("/login");
     }
   }, [hasHydrated, user, router]);
 
-  const uiUser = useMemo(() => (user ? toUiUserProfile(user) : undefined), [user]);
+  useEffect(() => {
+    if (!hasHydrated || !user) return;
+
+    plannerApi
+      .getMySavedItineraries()
+      .then((items) => setSavedItineraries(items))
+      .catch(() => {
+        setSavedItineraries([]);
+      });
+  }, [hasHydrated, user]);
+
+  const uiUser = useMemo(() => {
+    if (!user) return undefined;
+    const base = toUiUserProfile(user);
+    return {
+      ...base,
+      stats: {
+        ...base.stats,
+        savedItineraries: savedItineraries.length,
+      },
+    };
+  }, [user, savedItineraries.length]);
 
   const handleUpdateProfile = async (updated: UserProfile) => {
-    // Syncs display name with backend PATCH /users/me and updates Zustand store
     const res = await apiRequest<{
       id: string;
       email: string;
@@ -56,13 +78,20 @@ export default function ProfilePage() {
     );
   }
 
+  const handleRemoveItinerary = async (id: string) => {
+    await plannerApi.deleteSavedItinerary(id);
+    setSavedItineraries((prev) => prev.filter((item) => item.id !== id));
+  };
+
+
   return (
     <UserProfileSection
       initialUser={uiUser}
-      savedItineraries={MOCK_SAVED_ITINERARIES}
-      bookedTrips={MOCK_BOOKED_TRIPS}
+      savedItineraries={savedItineraries}
+      bookedTrips={[]}
       onUpdateProfile={handleUpdateProfile}
       onSignOut={handleSignOut}
+      onRemoveItinerary={handleRemoveItinerary}
     />
   );
 }
