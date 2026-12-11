@@ -60,6 +60,7 @@ export default function AIPlannerSection({
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   // Cycle witty travel lines while worker generates the 3 plans
   useEffect(() => {
@@ -122,9 +123,11 @@ export default function AIPlannerSection({
     }));
   };
 
+
   const handleSave = async () => {
-    if (!plan) return;
+    if (!plan || saving) return;
     setError(null);
+    setSaving(true);
     try {
       await onSaveGuide?.({
         plan,
@@ -135,10 +138,13 @@ export default function AIPlannerSection({
       window.setTimeout(() => setSavedNotice(false), 3000);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not save itinerary."
+        err instanceof Error ? err.message : "Could not save itinerary to database."
       );
+    } finally {
+      setSaving(false);
     }
   };
+
 
   const handleShare = () => {
     if (typeof window !== "undefined") {
