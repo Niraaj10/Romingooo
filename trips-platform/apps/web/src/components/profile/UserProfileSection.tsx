@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   MOCK_BOOKED_TRIPS,
   MOCK_SAVED_ITINERARIES,
@@ -24,6 +24,7 @@ export default function UserProfileSection({
   tripsHref = "/trips",
   onUpdateProfile,
   onSignOut,
+  onRemoveItinerary,
 }: {
   initialUser?: UserProfile;
   savedItineraries?: UserSavedItinerary[];
@@ -33,9 +34,16 @@ export default function UserProfileSection({
   tripsHref?: string;
   onUpdateProfile?: (updated: UserProfile) => Promise<void> | void;
   onSignOut?: () => void;
+  onRemoveItinerary?: (id: string) => Promise<void> | void;
 }) {
+
   const [user, setUser] = useState<UserProfile>(initialUser);
   const [isEditing, setIsEditing] = useState(false);
+
+  // Sync local state whenever Zustand finishes rehydrating or parent updates initialUser
+  useEffect(() => {
+    setUser(initialUser);
+  }, [initialUser]);
 
   const handleSave = async (updated: UserProfile) => {
     await onUpdateProfile?.(updated);
@@ -71,7 +79,7 @@ export default function UserProfileSection({
           </a>
           <a
             href={homeHref}
-            className="inline-flex h-[40px] items-center rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-4 text-[12.5px] font-medium text-[#0f141c] dark:text-[#eef0f4] transition-colors hover:bg-[#e7e8eb]"
+            className="inline-flex h-[40px] items-center rounded-full bg-[#cecece] dark:bg-[#171c26] px-4 text-[12.5px] font-medium text-[#0f141c] dark:text-[#eef0f4] transition-colors hover:bg-[#e7e8eb]"
           >
             Home
           </a>
@@ -102,7 +110,9 @@ export default function UserProfileSection({
               bookedTrips={bookedTrips}
               plannerHref={plannerHref}
               tripsHref={tripsHref}
+              onRemoveItinerary={onRemoveItinerary}
             />
+
           </div>
         </div>
       </div>
