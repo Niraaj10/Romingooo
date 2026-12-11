@@ -30,6 +30,61 @@ function handleServiceError(error: unknown, context: string): never {
 
 export const itinerariesService = {
   /**
+   * Lists all saved CUSTOM itineraries owned by the authenticated user,
+   * ordered by most recently updated/created first.
+   */
+  async listMine(userId: string) {
+    try {
+      return await prisma.itinerary.findMany({
+        where: {
+          ownerUserId: userId,
+          source: "CUSTOM",
+        },
+        orderBy: { createdAt: "desc" },
+        include: itineraryInclude,
+      });
+    } catch (error) {
+      handleServiceError(error, "itinerariesService.listMine");
+    }
+  },
+
+    /**
+   * Permanently deletes a user-owned AI or CUSTOM itinerary from the database.
+   * Rejects deletion if the itinerary belongs to another user (404) or is a
+   * CREATOR itinerary attached to a trip (403).
+   */
+    async remove(userId: string, id: string) {
+      try {
+        const existing = await prisma.itinerary.findFirst({
+          where: { id, ownerUserId: userId },
+          select: { id: true, source: true },
+        });
+  
+        if (!existing) {
+          throw new AppError(404, "Itinerary not found", "not_found");
+        }
+        if (existing.source === "CREATOR") {
+          throw new AppError(403, "Creator plans cannot be deleted here", "forbidden");
+        }
+  
+        await prisma.$transaction(async (tx) => {
+          await tx.stop.deleteMany({
+            where: { day: { itineraryId: id } },
+          });
+          await tx.itineraryDay.deleteMany({
+            where: { itineraryId: id },
+          });
+          await tx.itinerary.delete({
+            where: { id },
+          });
+        });
+      } catch (error) {
+        handleServiceError(error, "itinerariesService.remove");
+      }
+    },
+  
+
+  /**
    * Fetches a full itinerary by ID with visibility enforcement:
    * - Signed-in owners can always view their own AI or CUSTOM itineraries.
    * - Any viewer (authenticated or anonymous) can view a CREATOR itinerary
