@@ -1,38 +1,30 @@
 "use client";
 
-import {
-  AIPlannerSection,
-  type GeneratedTripPlan,
-  type PlannerRequest,
-  type PlanTierKey,
-} from "@/components/planner";
+import { useRouter } from "next/navigation";
+import { AIPlannerSection } from "@/components/planner";
+import { plannerApi } from "@/lib/api/planner";
+import { useAuthStore } from "@/store/useAuthStore";
 
 export default function PlannerPage() {
-  // Optional: wire to your backend planner API (e.g., POST /api/planner/generate)
-  const handleGeneratePlan = async (
-    req: PlannerRequest
-  ): Promise<GeneratedTripPlan> => {
-    const res = await fetch("/api/planner/generate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(req),
-    });
-    if (!res.ok) throw new Error("Failed to generate AI plan");
-    return res.json();
-  };
-
-  const handleSaveGuide = async (payload: {
-    plan: GeneratedTripPlan;
-    dayTierMap: Record<number, PlanTierKey>;
-    totalPerPersonInr: number;
-  }) => {
-    console.log("Saving customized guide to user profile:", payload);
-  };
+  const router = useRouter();
+  const user = useAuthStore((s) => s.user);
 
   return (
     <AIPlannerSection
-      // Omit onGeneratePlan until your backend endpoint is live to use the instant local preview generator
-      onSaveGuide={handleSaveGuide}
+      onGeneratePlan={async (req, onStatusChange) => {
+        if (!user) {
+          router.push("/login");
+          throw new Error("Please sign in to generate AI itineraries.");
+        }
+        return plannerApi.generateAndWait(req, onStatusChange);
+      }}
+      onSaveGuide={async ({ plan, dayTierMap }) => {
+        if (!user) {
+          router.push("/login");
+          return;
+        }
+        await plannerApi.saveMixedItinerary({ plan, dayTierMap });
+      }}
     />
   );
 }
