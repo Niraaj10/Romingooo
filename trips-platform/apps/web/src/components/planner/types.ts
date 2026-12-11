@@ -17,15 +17,19 @@ export type PlannerRequest = {
 };
 
 export type DayStop = {
+  id?: string;
   time: string;
   title: string;
   area: string;
   detail: string;
   costInr: number;
   tag: "Stay" | "Transit" | "Activity" | "Food";
+  verified?: boolean;
+  durationMin?: number | null;
 };
 
 export type TierDayVariant = {
+  itineraryId?: string;
   stayName: string;
   transitNote: string;
   dayCostInr: number;
@@ -40,6 +44,7 @@ export type PlannerDay = {
 
 export type PlanTierSummary = {
   key: PlanTierKey;
+  itineraryId?: string;
   label: string;
   tagline: string;
   stayStyle: string;
@@ -48,8 +53,20 @@ export type PlanTierSummary = {
   recommended?: boolean;
 };
 
+export type MatchingCreatorTrip = {
+  id: string;
+  slug: string;
+  title: string;
+  destination: string;
+  startDate: string;
+  endDate: string;
+  pricePerSlotInr: number;
+  slotsLeft: number;
+};
+
 export type GeneratedTripPlan = {
   id: string;
+  requestId?: string;
   destination: string;
   region: string;
   daysCount: number;
@@ -58,4 +75,5 @@ export type GeneratedTripPlan = {
   summary: string;
   tiers: Record<PlanTierKey, PlanTierSummary>;
   days: PlannerDay[];
+  matchingTrips?: MatchingCreatorTrip[];
 };
