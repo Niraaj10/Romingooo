@@ -10,39 +10,56 @@ export function PublishExpeditionModal({
 }: {
   open: boolean;
   onClose: () => void;
-  onPublish: (payload: NewExpeditionPayload) => void;
+  onPublish: (payload: NewExpeditionPayload) => Promise<void> | void;
 }) {
   const [title, setTitle] = useState("");
   const [region, setRegion] = useState("");
   const [category, setCategory] =
     useState<NewExpeditionPayload["category"]>("Himalayas");
-  const [departureDate, setDepartureDate] = useState("15 Mar 2027");
+  const [departureDate, setDepartureDate] = useState("2027-03-15");
   const [days, setDays] = useState(5);
   const [priceInr, setPriceInr] = useState(14500);
   const [totalSeats, setTotalSeats] = useState(12);
   const [summary, setSummary] = useState("");
+  const [publishing, setPublishing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (!open) return null;
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !region.trim()) return;
-    onPublish({
-      title: title.trim(),
-      region: region.trim(),
-      category,
-      departureDate: departureDate.trim() || "Upcoming",
-      days,
-      priceInr,
-      totalSeats,
-      summary:
-        summary.trim() ||
-        "Curated small-group expedition hosted directly with zero commission.",
-    });
-    setTitle("");
-    setRegion("");
-    setSummary("");
-    onClose();
+    if (!title.trim() || !region.trim() || publishing) return;
+
+    setError(null);
+    setPublishing(true);
+
+    try {
+      await onPublish({
+        title: title.trim(),
+        region: region.trim(),
+        category,
+        departureDate: departureDate || new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
+        days,
+        priceInr,
+        totalSeats,
+        summary:
+          summary.trim() ||
+          "Curated small-group expedition hosted directly with zero commission.",
+      });
+
+      setTitle("");
+      setRegion("");
+      setSummary("");
+      onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not publish expedition. Please try again."
+      );
+    } finally {
+      setPublishing(false);
+    }
   };
 
   return (
@@ -59,9 +76,10 @@ export function PublishExpeditionModal({
           </span>
           <button
             type="button"
+            disabled={publishing}
             onClick={onClose}
             aria-label="Close modal"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f3f5] dark:bg-[#171c26] text-[15px] hover:bg-[#0f141c] hover:text-white transition-colors"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f3f5] dark:bg-[#171c26] text-[15px] hover:bg-[#0f141c] hover:text-white transition-colors disabled:opacity-50"
           >
             ✕
           </button>
@@ -73,6 +91,15 @@ export function PublishExpeditionModal({
             an expedition.
           </span>
         </h2>
+
+        {error && (
+          <div
+            role="alert"
+            className="mt-4 rounded-[14px] bg-red-500/10 px-4 py-3 text-[12.5px] font-medium text-red-600 dark:text-red-400 ring-1 ring-red-500/20"
+          >
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
@@ -129,10 +156,11 @@ export function PublishExpeditionModal({
                 Start Date
               </label>
               <input
-                type="text"
+                type="date"
+                required
                 value={departureDate}
                 onChange={(e) => setDepartureDate(e.target.value)}
-                className="h-[44px] w-full rounded-[14px] bg-[#f3f4f6] dark:bg-[#0b0e14] px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#2f6bff]"
+                className="h-[44px] w-full rounded-[14px] bg-[#f3f4f6] dark:bg-[#0b0e14] px-3 text-[12.5px] focus:outline-none focus:ring-2 focus:ring-[#2f6bff]"
               />
             </div>
 
@@ -142,7 +170,7 @@ export function PublishExpeditionModal({
               </label>
               <input
                 type="number"
-                min={2}
+                min={1}
                 max={21}
                 value={days}
                 onChange={(e) => setDays(Number(e.target.value))}
@@ -156,7 +184,7 @@ export function PublishExpeditionModal({
               </label>
               <input
                 type="number"
-                min={1000}
+                min={500}
                 step={500}
                 value={priceInr}
                 onChange={(e) => setPriceInr(Number(e.target.value))}
@@ -170,8 +198,8 @@ export function PublishExpeditionModal({
               </label>
               <input
                 type="number"
-                min={2}
-                max={30}
+                min={1}
+                max={50}
                 value={totalSeats}
                 onChange={(e) => setTotalSeats(Number(e.target.value))}
                 className="h-[44px] w-full rounded-[14px] bg-[#f3f4f6] dark:bg-[#0b0e14] px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#2f6bff]"
@@ -195,16 +223,18 @@ export function PublishExpeditionModal({
           <div className="flex justify-end gap-2.5 pt-2">
             <button
               type="button"
+              disabled={publishing}
               onClick={onClose}
-              className="h-[46px] rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-5 text-[13px] font-medium"
+              className="h-[46px] rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-5 text-[13px] font-medium disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="h-[46px] rounded-full bg-[#0f141c] dark:bg-[#eef0f4] px-6 text-[13.5px] font-medium text-white dark:text-[#0b0e14] hover:bg-[#2f6bff] hover:text-white transition-colors"
+              disabled={publishing}
+              className="h-[46px] rounded-full bg-[#0f141c] dark:bg-[#eef0f4] px-6 text-[13.5px] font-medium text-white dark:text-[#0b0e14] hover:bg-[#2f6bff] hover:text-white transition-colors disabled:opacity-50"
             >
-              Publish Batch →
+              {publishing ? "Publishing..." : "Publish Batch →"}
             </button>
           </div>
         </form>

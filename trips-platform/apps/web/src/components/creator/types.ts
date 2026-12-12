@@ -1,17 +1,25 @@
-export type HostedBatch = {
-    id: string;
-    slug: string;
-    title: string;
-    region: string;
-    category: "Himalayas" | "Coastal" | "Northeast" | "Heritage";
-    departureDate: string;
-    days: number;
-    priceInr: number;
-    bookedSeats: number;
-    totalSeats: number;
-    status: "Live" | "Filling Fast" | "Sold Out";
-  };
-  
+export type BackendTripStatus =
+  | "DRAFT"
+  | "PENDING_REVIEW"
+  | "PUBLISHED"
+  | "SOLD_OUT"
+  | "CLOSED";
+
+export interface HostedBatch {
+  id: string;
+  slug: string;
+  title: string;
+  region: string;
+  category: "Himalayas" | "Northeast" | "Coastal" | "Heritage";
+  departureDate: string;
+  days: number;
+  priceInr: number;
+  bookedSeats: number;
+  totalSeats: number;
+  tripStatus: BackendTripStatus;
+  status: "Live" | "Filling Fast" | "Sold Out" | "Draft" | "Under Review" | "Closed";
+}
+  ``
   export type TravelerLead = {
     id: string;
     travelerName: string;

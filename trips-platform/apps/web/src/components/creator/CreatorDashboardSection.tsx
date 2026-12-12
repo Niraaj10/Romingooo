@@ -1,30 +1,83 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { INITIAL_HOSTED_BATCHES, INITIAL_TRAVELER_LEADS } from "./data";
-import type {
-  HostedBatch,
-  NewExpeditionPayload,
-  TravelerLead,
-} from "./types";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  creatorsApi,
+  type CreatorProfileRecord,
+} from "@/lib/api/creators";
+import { useAuthStore } from "@/store/useAuthStore";
+import type { HostedBatch, NewExpeditionPayload } from "./types";
 import { PublishExpeditionModal } from "./PublishExpeditionModel";
 
 export default function CreatorDashboardSection({
-  creatorName = "Aarav Sharma",
-  creatorHandle = "@mountainwithaarav",
   homeHref = "/",
   tripsHref = "/trips",
   profileHref = "/profile",
 }: {
-  creatorName?: string;
-  creatorHandle?: string;
   homeHref?: string;
   tripsHref?: string;
   profileHref?: string;
 }) {
-  const [batches, setBatches] = useState<HostedBatch[]>(INITIAL_HOSTED_BATCHES);
-  const [leads, setLeads] = useState<TravelerLead[]>(INITIAL_TRAVELER_LEADS);
+  const router = useRouter();
+  const user = useAuthStore((s) => s.user);
+  const hasHydrated = useAuthStore((s) => s.hasHydrated);
+
+  const [profile, setProfile] = useState<CreatorProfileRecord | null>(null);
+  const [batches, setBatches] = useState<HostedBatch[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+
+  const handleCopyTripLink = (slug: string) => {
+    if (typeof window === "undefined") return;
+    const url = `${window.location.origin}/trips/${slug}`;
+    navigator.clipboard?.writeText(url);
+    setCopiedSlug(slug);
+    window.setTimeout(() => setCopiedSlug(null), 2000);
+  };
+
+  useEffect(() => {
+    if (!hasHydrated) return;
+    if (!user) {
+      router.replace("/login");
+      return;
+    }
+
+    let cancelled = false;
+    setLoading(true);
+
+    creatorsApi
+      .getMyProfile()
+      .then(async (creatorProfile) => {
+        if (cancelled) return;
+        if (!creatorProfile && user.role !== "CREATOR") {
+          router.replace("/creator/apply");
+          return;
+        }
+        setProfile(creatorProfile);
+        const trips = await creatorsApi.listMyTrips();
+        if (!cancelled) setBatches(trips);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Could not load Creator Studio data."
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hasHydrated, user, router]);
 
   const metrics = useMemo(() => {
     const totalBooked = batches.reduce((acc, b) => acc + b.bookedSeats, 0);
@@ -33,61 +86,61 @@ export default function CreatorDashboardSection({
       (acc, b) => acc + b.bookedSeats * b.priceInr,
       0
     );
-    const openLeads = leads.filter((l) => l.status !== "Confirmed").length;
-    return { totalBooked, totalCapacity, projectedRevenue, openLeads };
-  }, [batches, leads]);
+    return { totalBooked, totalCapacity, projectedRevenue };
+  }, [batches]);
 
-  const adjustBookedSeats = (id: string, delta: number) => {
-    setBatches((prev) =>
-      prev.map((b) => {
-        if (b.id !== id) return b;
-        const nextBooked = Math.min(
-          b.totalSeats,
-          Math.max(0, b.bookedSeats + delta)
-        );
-        const remaining = b.totalSeats - nextBooked;
-        const nextStatus: HostedBatch["status"] =
-          remaining === 0
-            ? "Sold Out"
-            : remaining <= 3
-            ? "Filling Fast"
-            : "Live";
-        return { ...b, bookedSeats: nextBooked, status: nextStatus };
-      })
+  const adjustBookedSeats = async (batch: HostedBatch, delta: number) => {
+    if (updatingId) return;
+    const nextBooked = Math.min(
+      batch.totalSeats,
+      Math.max(0, batch.bookedSeats + delta)
     );
+    if (nextBooked === batch.bookedSeats) return;
+
+    const nextSlotsLeft = batch.totalSeats - nextBooked;
+    setUpdatingId(batch.id);
+    setError(null);
+
+    try {
+      const updated = await creatorsApi.updateSlots(batch.id, nextSlotsLeft);
+      setBatches((prev) =>
+        prev.map((item) => (item.id === batch.id ? updated : item))
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to update batch slots."
+      );
+    } finally {
+      setUpdatingId(null);
+    }
   };
 
-  const handlePublish = (payload: NewExpeditionPayload) => {
-    const newBatch: HostedBatch = {
-      id: `batch_${Date.now()}`,
-      slug: payload.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-      title: payload.title,
-      region: payload.region,
-      category: payload.category,
-      departureDate: payload.departureDate,
-      days: payload.days,
-      priceInr: payload.priceInr,
-      bookedSeats: 0,
-      totalSeats: payload.totalSeats,
-      status: "Live",
-    };
-    setBatches((prev) => [newBatch, ...prev]);
+  const handlePublish = async (payload: NewExpeditionPayload) => {
+    setError(null);
+    try {
+      const created = await creatorsApi.createTrip(payload);
+      setBatches((prev) => [created, ...prev]);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to publish expedition."
+      );
+    }
   };
 
-  const toggleLeadStatus = (id: string) => {
-    setLeads((prev) => 
-      prev.map((l) => (l.id === id ? { ...l, status: l.status === "New" ? "Follow-up" : "Confirmed" } : l))
-    //     if (l.id !== id) return l;
-    //     const order: TravelerLead["status"][] = [
-    //       "New",
-    //       "Follow-up",
-    //       "Confirmed",
-    //     ];
-    //     const next = order[(order.indexOf(l.status) + 1) % order.length];
-    //     return { ...l, status: next };
-    //   })
+  const displayName = user?.name || "Creator";
+  const displayHandle = profile?.handle
+    ? `@${profile.handle}`
+    : user?.email?.split("@")[0]
+      ? `@${user.email.split("@")[0]}`
+      : "@creator";
+
+  if (!hasHydrated || loading) {
+    return (
+      <main className="flex min-h-screen w-full items-center justify-center bg-white dark:bg-[#0b0e14] text-[14px] text-[#8b919b]">
+        Loading Creator Studio...
+      </main>
     );
-  };
+  }
 
   return (
     <main className="min-h-screen w-full bg-white dark:bg-[#0b0e14] text-[#0f141c] dark:text-[#eef0f4] font-sans antialiased">
@@ -125,6 +178,15 @@ export default function CreatorDashboardSection({
       </header>
 
       <div className="mx-auto max-w-[1340px] space-y-6 px-4 pb-24 sm:px-8">
+        {error && (
+          <div
+            role="alert"
+            className="rounded-[18px] bg-red-500/10 px-5 py-3.5 text-[13px] font-medium text-red-600 dark:text-red-400 ring-1 ring-red-500/20"
+          >
+            {error}
+          </div>
+        )}
+
         {/* Navy Creator Banner */}
         <section className="relative overflow-hidden rounded-[30px] bg-[#0e1422] p-7 sm:p-10 text-white shadow-[0_30px_60px_-28px_rgba(15,20,40,0.45)]">
           <div
@@ -141,17 +203,22 @@ export default function CreatorDashboardSection({
                 <span className="rounded-full bg-[#2f6bff] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.06em]">
                   0% Commission
                 </span>
+                {profile?.status === "PENDING" && (
+                  <span className="rounded-full bg-amber-500/20 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-amber-300 ring-1 ring-amber-400/30">
+                    Verification Pending
+                  </span>
+                )}
               </div>
 
               <h1 className="mt-3 text-[32px] sm:text-[42px] font-medium leading-[1.06] tracking-[-0.04em]">
-                {creatorName}{" "}
+                {displayName}{" "}
                 <span className="font-serif italic font-semibold text-[#b9c8ff]">
-                  {creatorHandle}
+                  {displayHandle}
                 </span>
               </h1>
               <p className="mt-2 text-[14px] text-white/75">
-                Manage live departure slots, track incoming WhatsApp leads, and
-                publish new group expeditions.
+                Manage live departure slots, track direct WhatsApp inquiries,
+                and publish new group expeditions.
               </p>
             </div>
 
@@ -164,7 +231,7 @@ export default function CreatorDashboardSection({
             </button>
           </div>
 
-          {/* 4-Card KPI Strip */}
+          {/* KPI Strip */}
           <div className="relative z-10 mt-8 grid grid-cols-2 gap-3 border-t border-white/10 pt-6 sm:grid-cols-4">
             <div className="rounded-[20px] bg-white/[0.06] px-4 py-3.5">
               <div className="text-[26px] font-medium tracking-[-0.04em]">
@@ -186,10 +253,10 @@ export default function CreatorDashboardSection({
 
             <div className="rounded-[20px] bg-white/[0.06] px-4 py-3.5">
               <div className="text-[26px] font-medium tracking-[-0.04em]">
-                {metrics.openLeads}
+                {batches.length}
               </div>
               <div className="mt-0.5 text-[12px] text-white/65">
-                Active WhatsApp Leads
+                Hosted Departures
               </div>
             </div>
 
@@ -204,30 +271,48 @@ export default function CreatorDashboardSection({
           </div>
         </section>
 
-        {/* Two-Column Batches + WhatsApp Leads */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left: Departure Batches & Slot Controls */}
-          <section className="rounded-[30px] bg-[#f3f4f6] dark:bg-[#141922] p-6 sm:p-8 lg:col-span-7">
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="inline-flex h-[30px] items-center rounded-full bg-white dark:bg-[#171c26] px-3.5 text-[10px] font-semibold uppercase tracking-[0.08em]">
-                  Active Departures
+        {/* Departure Batches & Slot Controls */}
+        <section className="rounded-[30px] bg-[#f3f4f6] dark:bg-[#141922] p-6 sm:p-8">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="inline-flex h-[30px] items-center rounded-full bg-white dark:bg-[#171c26] px-3.5 text-[10px] font-semibold uppercase tracking-[0.08em]">
+                Active Departures
+              </span>
+              <h2 className="mt-2.5 text-[24px] font-medium tracking-[-0.035em]">
+                Batch{" "}
+                <span className="font-serif italic font-semibold">
+                  slot tracker.
                 </span>
-                <h2 className="mt-2.5 text-[24px] font-medium tracking-[-0.035em]">
-                  Batch{" "}
-                  <span className="font-serif italic font-semibold">
-                    slot tracker.
-                  </span>
-                </h2>
-              </div>
+              </h2>
             </div>
+          </div>
 
+          {batches.length === 0 ? (
+            <div className="mt-5 rounded-[22px] bg-white dark:bg-[#0b0e14] p-8 text-center">
+              <p className="text-[15px] font-medium">
+                No expeditions published yet
+              </p>
+              <p className="mt-1 text-[13px] text-[#8b919b]">
+                Create your first group departure to start receiving direct
+                WhatsApp inquiries.
+              </p>
+              <button
+                type="button"
+                onClick={() => setModalOpen(true)}
+                className="mt-5 inline-flex h-[44px] items-center justify-center rounded-full bg-[#0f141c] dark:bg-[#eef0f4] px-6 text-[13px] font-medium text-white dark:text-[#0b0e14] hover:bg-[#2f6bff] hover:text-white transition-colors"
+              >
+                + Publish First Expedition
+              </button>
+            </div>
+          ) : (
             <div className="mt-5 space-y-3.5">
               {batches.map((batch) => {
                 const spotsLeft = batch.totalSeats - batch.bookedSeats;
-                const pct = Math.round(
-                  (batch.bookedSeats / batch.totalSeats) * 100
-                );
+                const pct =
+                  batch.totalSeats > 0
+                    ? Math.round((batch.bookedSeats / batch.totalSeats) * 100)
+                    : 0;
+                const isBusy = updatingId === batch.id;
 
                 return (
                   <div
@@ -237,17 +322,41 @@ export default function CreatorDashboardSection({
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${
-                              batch.status === "Sold Out"
-                                ? "bg-red-500/15 text-red-600"
-                                : batch.status === "Filling Fast"
-                                ? "bg-amber-500/15 text-amber-700"
-                                : "bg-emerald-500/15 text-emerald-700"
-                            }`}
-                          >
-                            {batch.status}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {/* Backend Publication Status Pill */}
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] ${batch.tripStatus === "PUBLISHED"
+                                  ? "bg-[#2f6bff]/12 text-[#2f6bff]"
+                                  : batch.tripStatus === "SOLD_OUT"
+                                    ? "bg-red-500/15 text-red-600"
+                                    : batch.tripStatus === "CLOSED"
+                                      ? "bg-zinc-500/15 text-zinc-600 dark:text-zinc-400"
+                                      : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                }`}
+                            >
+                              {batch.tripStatus.replace("_", " ")}
+                            </span>
+
+                            {/* Seat Availability Pill */}
+                            {batch.tripStatus === "PUBLISHED" ||
+                              batch.tripStatus === "SOLD_OUT" ? (
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${batch.status === "Sold Out"
+                                    ? "bg-red-500/15 text-red-600"
+                                    : batch.status === "Filling Fast"
+                                      ? "bg-amber-500/15 text-amber-700"
+                                      : "bg-emerald-500/15 text-emerald-700"
+                                  }`}
+                              >
+                                {batch.status}
+                              </span>
+                            ) : null}
+
+                            <span className="text-[12px] text-[#8b919b]">
+                              {batch.region} · {batch.days} Days
+                            </span>
+                          </div>
+
                           <span className="text-[12px] text-[#8b919b]">
                             {batch.region} · {batch.days} Days
                           </span>
@@ -262,27 +371,49 @@ export default function CreatorDashboardSection({
                         </p>
                       </div>
 
-                      {/* Quick Seat Counter Adjuster */}
-                      <div className="flex items-center gap-2 rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-3 py-1.5">
-                        <button
+                      {/* Public Link + Quick Seat Counter Adjuster */}
+                      <div className="flex flex-wrap items-center gap-2">
+                      <button
                           type="button"
-                          onClick={() => adjustBookedSeats(batch.id, -1)}
-                          aria-label="Decrease booked seats"
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-white dark:bg-[#0b0e14] text-[14px] font-semibold hover:bg-[#0f141c] hover:text-white transition-colors"
+                          disabled={
+                            batch.tripStatus !== "PUBLISHED" &&
+                            batch.tripStatus !== "SOLD_OUT"
+                          }
+                          onClick={() => handleCopyTripLink(batch.slug)}
+                          className="inline-flex h-9 items-center rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-3.5 text-[12px] font-medium text-[#0f141c] dark:text-[#eef0f4] hover:bg-[#0f141c] hover:text-white transition-colors disabled:opacity-45 disabled:pointer-events-none"
                         >
-                          −
+                          {batch.tripStatus !== "PUBLISHED" &&
+                          batch.tripStatus !== "SOLD_OUT"
+                            ? "Draft (Not Public)"
+                            : copiedSlug === batch.slug
+                            ? "Link Copied!"
+                            : "Copy Public Link ↗"}
                         </button>
-                        <span className="px-2 text-[12.5px] font-semibold">
-                          {batch.bookedSeats}/{batch.totalSeats} booked
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => adjustBookedSeats(batch.id, 1)}
-                          aria-label="Increase booked seats"
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-white dark:bg-[#0b0e14] text-[14px] font-semibold hover:bg-[#0f141c] hover:text-white transition-colors"
-                        >
-                          +
-                        </button>
+
+
+                        <div className="flex items-center gap-2 rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-3 py-1.5">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => adjustBookedSeats(batch, -1)}
+                            aria-label="Decrease booked seats"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-white dark:bg-[#0b0e14] text-[14px] font-semibold hover:bg-[#0f141c] hover:text-white transition-colors disabled:opacity-50"
+                          >
+                            −
+                          </button>
+                          <span className="px-2 text-[12.5px] font-semibold">
+                            {batch.bookedSeats}/{batch.totalSeats} booked
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => adjustBookedSeats(batch, 1)}
+                            aria-label="Increase booked seats"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-white dark:bg-[#0b0e14] text-[14px] font-semibold hover:bg-[#0f141c] hover:text-white transition-colors disabled:opacity-50"
+                          >
+                            +
+                          </button>
+                        </div>
                       </div>
                     </div>
 
@@ -303,71 +434,8 @@ export default function CreatorDashboardSection({
                 );
               })}
             </div>
-          </section>
-
-          {/* Right: Incoming WhatsApp Leads */}
-          <section className="rounded-[30px] bg-[#f3f4f6] dark:bg-[#141922] p-6 sm:p-8 lg:col-span-5">
-            <span className="inline-flex h-[30px] items-center rounded-full bg-white dark:bg-[#171c26] px-3.5 text-[10px] font-semibold uppercase tracking-[0.08em]">
-              Direct Inquiries
-            </span>
-            <h2 className="mt-2.5 text-[24px] font-medium tracking-[-0.035em]">
-              WhatsApp{" "}
-              <span className="font-serif italic font-semibold">
-                booking leads.
-              </span>
-            </h2>
-
-            <div className="mt-5 space-y-3">
-              {leads.map((lead) => (
-                <div
-                  key={lead.id}
-                  className="rounded-[22px] bg-white dark:bg-[#0b0e14] p-4.5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-[15.5px] font-semibold tracking-[-0.02em]">
-                        {lead.travelerName}
-                      </div>
-                      <div className="text-[12px] text-[#8b919b]">
-                        {lead.phone} · {lead.requestedAt}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => toggleLeadStatus(lead.id)}
-                      title="Click to cycle lead status"
-                      className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
-                        lead.status === "Confirmed"
-                          ? "bg-emerald-500/15 text-emerald-700"
-                          : lead.status === "New"
-                          ? "bg-[#2f6bff]/15 text-[#2f6bff]"
-                          : "bg-amber-500/15 text-amber-700"
-                      }`}
-                    >
-                      {lead.status}
-                    </button>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between border-t border-[#f2f3f5] dark:border-[#171c26] pt-3 text-[12.5px]">
-                    <span className="truncate text-[#8b919b] max-w-[65%]">
-                      {lead.batchTitle} ({lead.seatsRequested}{" "}
-                      {lead.seatsRequested === 1 ? "seat" : "seats"})
-                    </span>
-                    <a
-                      href={`https://wa.me/${lead.phone.replace(/\D/g, "")}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-semibold text-[#2f6bff] hover:underline"
-                    >
-                      Reply on WA →
-                    </a>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
+          )}
+        </section>
       </div>
 
       <PublishExpeditionModal
