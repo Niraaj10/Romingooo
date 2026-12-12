@@ -43,7 +43,11 @@
 // }
 
 import { notFound } from "next/navigation";
-import { getExpeditionBySlug, TripDetailSection } from "@/components/trip";
+import {
+  fetchExpeditionBySlug,
+  getExpeditionBySlug,
+  TripDetailSection,
+} from "@/components/trip";
 
 export default async function TripDetailPage({
   params,
@@ -51,8 +55,15 @@ export default async function TripDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const trip = getExpeditionBySlug(slug);
+  const trip = (await fetchExpeditionBySlug(slug)) ?? getExpeditionBySlug(slug);
   if (!trip) notFound();
 
-  return <TripDetailSection trip={trip} />;
+  const isExternalImg = trip.image.startsWith("http");
+
+  return (
+    <TripDetailSection
+      trip={trip}
+      assetBase={isExternalImg ? "" : undefined}
+    />
+  );
 }
