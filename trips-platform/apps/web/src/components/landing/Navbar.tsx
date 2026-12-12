@@ -1,4 +1,7 @@
+"use client";
+
 import { useEffect, useRef, useState } from "react";
+import { useAuthStore } from "@/store/useAuthStore";
 import { LINKS } from "./data";
 import { springStep } from "./physics";
 
@@ -8,6 +11,7 @@ export function Navbar({
   compact,
   reduced,
   loginHref,
+  profileHref = "/profile",
   onGo,
 }: {
   brand: string;
@@ -15,8 +19,12 @@ export function Navbar({
   compact: boolean;
   reduced: boolean;
   loginHref: string;
+  profileHref?: string;
   onGo: (id: string) => void;
 }) {
+  const user = useAuthStore((state) => state.user);
+  const hasHydrated = useAuthStore((state) => state.hasHydrated);
+
   const row = useRef(null as HTMLDivElement | null);
   const ink = useRef(null as HTMLDivElement | null);
   const [hover, setHover] = useState("");
@@ -32,6 +40,20 @@ export function Navbar({
     init: false,
   });
   const target = hover || (compact ? active : "");
+
+  const isAuthenticated = hasHydrated && Boolean(user);
+  const displayName =
+    user?.name?.trim().split(" ")[0] ||
+    user?.email?.split("@")[0] ||
+    "Explorer";
+  const initials = (user?.name?.trim() || user?.email || "U")
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+  const accountHref =
+    user?.role === "CREATOR" ? "/creator/dashboard" : profileHref;
 
   useEffect(() => {
     const el = row.current;
@@ -152,23 +174,53 @@ export function Navbar({
             {items(true)}
           </div>
         </div>
-        <a className="hj-login" href={loginHref}>
-          <svg
-            viewBox="0 0 28 28"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.4"
-            aria-hidden="true"
+
+        {isAuthenticated ? (
+          <a
+            className="hj-login"
+            href={accountHref}
+            aria-label={`Open ${displayName}'s profile`}
           >
-            <circle cx="14" cy="14" r="12.5" />
-            <path
-              d="M9 14h10M15 10l4 4-4 4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          Log in
-        </a>
+            <span
+              aria-hidden="true"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 26,
+                height: 26,
+                borderRadius: "999px",
+                background: "#2f6bff",
+                color: "#ffffff",
+                fontSize: 10,
+                fontWeight: 700,
+                letterSpacing: "-0.02em",
+              }}
+            >
+              {initials}
+            </span>
+            {/* {displayName} */}
+          </a>
+        ) : (
+          <a className="hj-login" href={loginHref}>
+            <svg
+              viewBox="0 0 28 28"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              aria-hidden="true"
+            >
+              <circle cx="14" cy="14" r="12.5" />
+              <path
+                d="M9 14h10M15 10l4 4-4 4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            Log in
+          </a>
+        )}
+
         <button
           className="hj-menu"
           aria-label="Menu"
@@ -191,9 +243,23 @@ export function Navbar({
               {l.badge && <span className="hj-badge">{l.badge}</span>}
             </a>
           ))}
-          <a href={loginHref} tabIndex={open ? 0 : -1}>
-            Log in
-          </a>
+          {isAuthenticated ? (
+            <a
+              href={accountHref}
+              tabIndex={open ? 0 : -1}
+              onClick={() => setOpen(false)}
+            >
+              {displayName} · Profile
+            </a>
+          ) : (
+            <a
+              href={loginHref}
+              tabIndex={open ? 0 : -1}
+              onClick={() => setOpen(false)}
+            >
+              Log in
+            </a>
+          )}
         </div>
       </nav>
     </div>
