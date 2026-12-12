@@ -77,3 +77,33 @@ export type GeneratedTripPlan = {
   days: PlannerDay[];
   matchingTrips?: MatchingCreatorTrip[];
 };
+
+export interface SavedItineraryDetail {
+  id: string;
+  title: string;
+  summary: string | null;
+  destination: string;
+  source: string;
+  style: string | null;
+  daysCount: number;
+  totalCostMinInr: number | null;
+  totalCostMaxInr: number | null;
+  createdAt: string;
+  days: Array<{
+    id: string;
+    dayNumber: number;
+    title: string;
+    notes: string | null;
+    stops: Array<{
+      id: string;
+      name: string;
+      startTime: string | null;
+      durationMin: number | null;
+      costEstimateInr: number | null;
+      notes: string | null;
+      verified: boolean;
+      lat: number | null;
+      lng: number | null;
+    }>;
+  }>;
+}

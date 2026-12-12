@@ -185,7 +185,7 @@ export default function HomeSection({
         onGo={goSection}
       />
 
-      <section className="hj-hero h-[90svh] mt-24 mx-3 rounded-3xl" data-spy="home" id="hj-home">
+      <section className="hj-hero h-[90svh] mt-[75px] mx-3 rounded-3xl" data-spy="home" id="hj-home">
         <div className="hj-hero-bg" ref={heroBg}>
           <img
             className=""
