@@ -58,11 +58,10 @@ export function ProfileTripsSection({
             role="tab"
             aria-selected={activeTab === "itineraries"}
             onClick={() => setActiveTab("itineraries")}
-            className={`rounded-full px-4 py-2 text-[12.5px] font-medium transition-colors ${
-              activeTab === "itineraries"
+            className={`rounded-full px-4 py-2 text-[12.5px] font-medium transition-colors ${activeTab === "itineraries"
                 ? "bg-[#0f141c] dark:bg-[#eef0f4] text-white dark:text-[#0b0e14]"
                 : "text-[#8b919b] hover:text-[#0f141c] dark:hover:text-white"
-            }`}
+              }`}
           >
             Saved AI Plans ({savedItineraries.length})
           </button>
@@ -71,11 +70,10 @@ export function ProfileTripsSection({
             role="tab"
             aria-selected={activeTab === "bookings"}
             onClick={() => setActiveTab("bookings")}
-            className={`rounded-full px-4 py-2 text-[12.5px] font-medium transition-colors ${
-              activeTab === "bookings"
+            className={`rounded-full px-4 py-2 text-[12.5px] font-medium transition-colors ${activeTab === "bookings"
                 ? "bg-[#0f141c] dark:bg-[#eef0f4] text-white dark:text-[#0b0e14]"
                 : "text-[#8b919b] hover:text-[#0f141c] dark:hover:text-white"
-            }`}
+              }`}
           >
             Booked Trips ({bookedTrips.length})
           </button>
@@ -129,7 +127,7 @@ export function ProfileTripsSection({
 
                     <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
                       <a
-                        href={`${plannerHref}?itinerary=${encodeURIComponent(item.id)}`}
+                        href={`${plannerHref}/${encodeURIComponent(item.id)}`}
                         className="inline-flex h-[38px] items-center justify-center rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-4 text-[12.5px] font-medium text-[#0f141c] dark:text-[#eef0f4] transition-colors hover:bg-[#0f141c] hover:text-white"
                       >
                         Open
@@ -171,33 +169,33 @@ export function ProfileTripsSection({
           <div className="space-y-3">
             {bookedTrips.map((trip) => (
               <article
-              key={trip.id}
-              className="flex flex-col justify-between gap-4 rounded-[22px] bg-white dark:bg-[#0b0e14] p-5 sm:flex-row sm:items-center"
-            >
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-[#0f141c] dark:bg-[#eef0f4] px-3 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-white dark:text-[#0b0e14]">
-                    {trip.status}
-                  </span>
-                  <span className="text-[12px] text-[#8b919b]">
-                    {trip.startDate} · {trip.days} · Hosted by {trip.creatorName}
-                  </span>
-                </div>
-                <h3 className="mt-2 text-[17px] font-semibold tracking-[-0.02em] text-[#0f141c] dark:text-[#eef0f4]">
-                  {trip.title}
-                </h3>
-                <p className="mt-1 text-[12px] text-[#8b919b]">
-                  {trip.price}
-                </p>
-              </div>
-
-              <a
-                href={`/trips/${trip.slug}`}
-                className="inline-flex h-[38px] items-center justify-center rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-4 text-[12.5px] font-medium text-[#0f141c] dark:text-[#eef0f4] transition-colors hover:bg-[#0f141c] hover:text-white self-start sm:self-center"
+                key={trip.id}
+                className="flex flex-col justify-between gap-4 rounded-[22px] bg-white dark:bg-[#0b0e14] p-5 sm:flex-row sm:items-center"
               >
-                View Trip
-              </a>
-            </article>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-[#0f141c] dark:bg-[#eef0f4] px-3 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-white dark:text-[#0b0e14]">
+                      {trip.status}
+                    </span>
+                    <span className="text-[12px] text-[#8b919b]">
+                      {trip.startDate} · {trip.days} · Hosted by {trip.creatorName}
+                    </span>
+                  </div>
+                  <h3 className="mt-2 text-[17px] font-semibold tracking-[-0.02em] text-[#0f141c] dark:text-[#eef0f4]">
+                    {trip.title}
+                  </h3>
+                  <p className="mt-1 text-[12px] text-[#8b919b]">
+                    {trip.price}
+                  </p>
+                </div>
+
+                <a
+                  href={`/trips/${trip.slug}`}
+                  className="inline-flex h-[38px] items-center justify-center rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-4 text-[12.5px] font-medium text-[#0f141c] dark:text-[#eef0f4] transition-colors hover:bg-[#0f141c] hover:text-white self-start sm:self-center"
+                >
+                  View Trip
+                </a>
+              </article>
             ))}
           </div>
         )}
