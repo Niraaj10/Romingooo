@@ -1,6 +1,101 @@
 import { DEFAULT_ASSET_BASE } from "../landing/data";
 import type { CreatorExpedition } from "./types";
 
+
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") ||
+  "http://localhost:4000";
+
+export async function fetchExpeditionBySlug(
+  slug: string
+): Promise<CreatorExpedition | null> {
+  try {
+    const res = await fetch(`${API_BASE}/trips/${encodeURIComponent(slug)}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+
+    const json = await res.json();
+    const raw = json?.data ?? json;
+
+    const start = raw.startDate ? new Date(raw.startDate) : null;
+    const end = raw.endDate ? new Date(raw.endDate) : null;
+    const days =
+      start && end
+        ? Math.max(
+            1,
+            Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1
+          )
+        : 5;
+
+    const totalSpots = Number(raw.totalSlots ?? 12);
+    const spotsLeft = Number(raw.slotsLeft ?? totalSpots);
+    const costs = Array.isArray(raw.costs) ? raw.costs : [];
+    const daysList = raw.itineraries?.[0]?.days ?? [];
+    const handle = String(raw.creator?.handle ?? "creator");
+    const destination = String(raw.destination ?? "India");
+
+    return {
+      id: String(raw.id),
+      slug: String(raw.slug),
+      title: String(raw.title ?? "Expedition"),
+      region: destination,
+      category: "Coastal",
+      difficulty: "Moderate",
+      days,
+      nextDeparture: start
+        ? start.toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          })
+        : "Upcoming",
+      priceInr: Number(raw.pricePerSlotInr ?? 0),
+      spotsLeft,
+      totalSpots,
+      image:
+        raw.media?.[0]?.url ??
+        "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=80",
+      summary:
+        raw.summary ??
+        `Small-group expedition to ${destination} hosted directly by @${handle} with 0% commission.`,
+      creator: {
+        name: `@${handle}`,
+        handle: `@${handle}`,
+        bio:
+          raw.creator?.bio ??
+          "Curating small-group community expeditions with transparent pricing.",
+        tripsLed: 1,
+        followers: raw.creator?.followers ? `${raw.creator.followers}` : "Host",
+      },
+      itinerary:
+        daysList.length > 0
+          ? daysList.map((d: { dayNumber: number; title: string; notes?: string }) => ({
+              day: d.dayNumber,
+              title: d.title,
+              detail: d.notes ?? "",
+            }))
+          : [
+              {
+                day: 1,
+                title: `Arrival in ${destination}`,
+                detail: "Meet the group, host briefing, and evening orientation.",
+              },
+            ],
+      inclusions:
+        costs.filter((c: { included?: boolean }) => c.included !== false).map((c: { label: string }) => c.label) ||
+        ["All-inclusive Expedition Package"],
+      exclusions:
+        costs
+          .filter((c: { included?: boolean }) => c.included === false)
+          .map((c: { label: string }) => c.label),
+    } as CreatorExpedition;
+  } catch {
+    return null;
+  }
+}
+
+
 export const CREATOR_EXPEDITIONS: CreatorExpedition[] = [
   {
     id: "exp_spiti_01",

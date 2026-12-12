@@ -164,12 +164,20 @@ export default function TripDetailSection({
                   Not Included
                 </h3>
                 <ul className="mt-3 space-y-2 text-[13.5px] text-[#8b919b]">
-                  {trip.exclusions.map((exc, i) => (
+                  {/* {trip.exclusions.map((exc, i) => (
+                    <li key={i} className="flex items-start gap-2">
+                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#8b919b]" />
+                      <span>{exc}</span>
+                    </li>
+                  ))} */}
+
+                  {(trip.exclusions ?? []).map((exc, i) => (
                     <li key={i} className="flex items-start gap-2">
                       <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#8b919b]" />
                       <span>{exc}</span>
                     </li>
                   ))}
+
                 </ul>
               </div>
             </div>
@@ -192,9 +200,8 @@ export default function TripDetailSection({
                 <div
                   className="h-full rounded-full bg-[#2f6bff]"
                   style={{
-                    width: `${
-                      ((trip.totalSpots - trip.spotsLeft) / trip.totalSpots) * 100
-                    }%`,
+                    width: `${((trip.totalSpots - trip.spotsLeft) / trip.totalSpots) * 100
+                      }%`,
                   }}
                 />
               </div>
