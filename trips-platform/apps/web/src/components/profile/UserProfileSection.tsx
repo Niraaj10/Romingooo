@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import {
-  MOCK_BOOKED_TRIPS,
-  MOCK_SAVED_ITINERARIES,
-  MOCK_USER_PROFILE,
-} from "./data";
+import { useEffect, useMemo, useState } from "react";
+import { apiRequest } from "@/lib/api/client";
+import { plannerApi } from "@/lib/api/planner";
+import { toUiUserProfile, useAuthStore } from "@/store/useAuthStore";
 import { ProfileDetailsCard } from "./ProfileDetailsCard";
 import { ProfileHeaderCard } from "./ProfileHeaderCard";
 import { ProfileTripsSection } from "./ProfileTripsSection";
@@ -16,45 +14,82 @@ import type {
 } from "./types";
 
 export default function UserProfileSection({
-  initialUser = MOCK_USER_PROFILE,
-  savedItineraries = MOCK_SAVED_ITINERARIES,
-  bookedTrips = MOCK_BOOKED_TRIPS,
+  bookedTrips = [],
   homeHref = "/",
   plannerHref = "/planner",
   tripsHref = "/trips",
-  onUpdateProfile,
   onSignOut,
-  onRemoveItinerary,
 }: {
-  initialUser?: UserProfile;
-  savedItineraries?: UserSavedItinerary[];
   bookedTrips?: UserBookedTrip[];
   homeHref?: string;
   plannerHref?: string;
   tripsHref?: string;
-  onUpdateProfile?: (updated: UserProfile) => Promise<void> | void;
   onSignOut?: () => void;
-  onRemoveItinerary?: (id: string) => Promise<void> | void;
 }) {
+  const authUser = useAuthStore((s) => s.user);
+  const hasHydrated = useAuthStore((s) => s.hasHydrated);
+  const setAuthUser = useAuthStore((s) => s.setUser);
 
-  const [user, setUser] = useState<UserProfile>(initialUser);
+  const [savedItineraries, setSavedItineraries] = useState<UserSavedItinerary[]>([]);
   const [isEditing, setIsEditing] = useState(false);
 
-  // Sync local state whenever Zustand finishes rehydrating or parent updates initialUser
   useEffect(() => {
-    setUser(initialUser);
-  }, [initialUser]);
+    if (!hasHydrated || !authUser) return;
+
+    plannerApi
+      .getMySavedItineraries()
+      .then((items) => setSavedItineraries(items))
+      .catch(() => {
+        setSavedItineraries([]);
+      });
+  }, [hasHydrated, authUser]);
+
+  const uiUser = useMemo<UserProfile | undefined>(() => {
+    if (!authUser) return undefined;
+    const base = toUiUserProfile(authUser);
+    return {
+      ...base,
+      stats: {
+        ...base.stats,
+        savedItineraries: savedItineraries.length,
+      },
+    };
+  }, [authUser, savedItineraries.length]);
 
   const handleSave = async (updated: UserProfile) => {
-    await onUpdateProfile?.(updated);
-    setUser(updated);
+    const res = await apiRequest<{
+      id: string;
+      email: string;
+      name: string | null;
+      role: "TRAVELLER" | "CREATOR" | "ADMIN";
+      emailVerified: boolean;
+      createdAt: string;
+    }>("/users/me", {
+      method: "PATCH",
+      body: { name: updated.fullName },
+    });
+
+    setAuthUser(res);
     setIsEditing(false);
   };
+
+  const handleRemoveItinerary = async (id: string) => {
+    await plannerApi.deleteSavedItinerary(id);
+    setSavedItineraries((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  if (!hasHydrated || !uiUser) {
+    return (
+      <main className="flex min-h-screen w-full items-center justify-center bg-white dark:bg-[#0b0e14] text-[14px] text-[#8b919b]">
+        Loading your profile...
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen w-full bg-white dark:bg-[#0b0e14] text-[#0f141c] dark:text-[#eef0f4] font-sans antialiased">
       {/* Top Bar */}
-      <header className="mx-auto flex max-w-[1220px] items-center justify-between px-4 py-6 sm:px-8">
+      {/* <header className="mx-auto flex max-w-[1220px] items-center justify-between px-4 py-6 sm:px-8">
         <a
           href={homeHref}
           className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em] text-[#0f141c] dark:text-[#eef0f4]"
@@ -84,12 +119,12 @@ export default function UserProfileSection({
             Home
           </a>
         </div>
-      </header>
+      </header> */}
 
       {/* Content Container */}
       <div className="mx-auto max-w-[1220px] space-y-6 px-4 pb-20 sm:px-8">
         <ProfileHeaderCard
-          user={user}
+          user={uiUser}
           isEditing={isEditing}
           onToggleEdit={() => setIsEditing((v) => !v)}
           onSignOut={onSignOut}
@@ -98,7 +133,7 @@ export default function UserProfileSection({
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <ProfileDetailsCard
-              user={user}
+              user={uiUser}
               isEditing={isEditing}
               onSave={handleSave}
             />
@@ -110,9 +145,8 @@ export default function UserProfileSection({
               bookedTrips={bookedTrips}
               plannerHref={plannerHref}
               tripsHref={tripsHref}
-              onRemoveItinerary={onRemoveItinerary}
+              onRemoveItinerary={handleRemoveItinerary}
             />
-
           </div>
         </div>
       </div>
