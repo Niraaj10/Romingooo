@@ -16,11 +16,18 @@ export type OwnedTrip = Prisma.TripGetPayload<{ include: typeof ownedTripInclude
  * Centralizes ownership scoping and public visibility predicates.
  */
 export const tripsRepository = {
+  // findApprovedCreatorByUserId(userId: string) {
+  //   return prisma.creatorProfile.findFirst({
+  //     where: { userId, status: "APPROVED" },
+  //   });
+  // },
+
   findApprovedCreatorByUserId(userId: string) {
     return prisma.creatorProfile.findFirst({
-      where: { userId, status: "APPROVED" },
+      where: { userId, status: { in: ["APPROVED", "PENDING"] } },
     });
   },
+
 
   /** Fetches a trip only if it belongs to the authenticated creator. */
   findOwned(userId: string, tripId: string): Promise<OwnedTrip | null> {
