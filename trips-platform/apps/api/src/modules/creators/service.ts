@@ -26,7 +26,8 @@ function handleServiceError(error: unknown, context: string): never {
 export const creatorsService = {
   /**
    * Submits a new creator application or updates a previously rejected one
-   * back to PENDING status (FR-CRE-1).
+   * back to PENDING status (FR-CRE-1), while granting immediate CREATOR
+   * role access so they can draft/publish trips right away.
    */
   async apply(userId: string, input: CreatorApplicationInput) {
     try {
@@ -63,18 +64,25 @@ export const creatorsService = {
         reviewedAt: null,
       };
 
-      if (existing) {
-        return await prisma.creatorProfile.update({
-          where: { id: existing.id },
-          data,
-        });
-      }
+      return await prisma.$transaction(async (tx) => {
+        const profile = existing
+          ? await tx.creatorProfile.update({
+              where: { id: existing.id },
+              data,
+            })
+          : await tx.creatorProfile.create({
+              data: {
+                userId,
+                ...data,
+              },
+            });
 
-      return await prisma.creatorProfile.create({
-        data: {
-          userId,
-          ...data,
-        },
+        await tx.user.update({
+          where: { id: userId },
+          data: { role: "CREATOR" },
+        });
+
+        return profile;
       });
     } catch (error) {
       handleServiceError(error, "creatorsService.apply");
