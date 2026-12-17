@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { creatorsApi } from "@/lib/api/creators";
+import { uploadToCloudinary } from "@/lib/cloudinary";
 import type {
   NewExpeditionPayload,
   TripCostInput,
@@ -27,8 +28,9 @@ export default function CreateExpeditionPage() {
   const [description, setDescription] = useState("");
   const [terms, setTerms] = useState("");
 
-  // 2. TripMedia (Cover & Gallery URLs)
+  // 2. TripMedia (Raw Cloudinary Upload + Direct URLs)
   const [mediaUrls, setMediaUrls] = useState<string[]>([""]);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
 
   // 3. TripCost (Inclusions & Exclusions)
   const [costs, setCosts] = useState<TripCostInput[]>([
@@ -74,6 +76,28 @@ export default function CreateExpeditionPage() {
   const addMedia = () => setMediaUrls((prev) => [...prev, ""]);
   const removeMedia = (idx: number) =>
     setMediaUrls((prev) => prev.filter((_, i) => i !== idx));
+
+  const handleRawImageUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setError(null);
+    setUploadingMedia(true);
+
+    try {
+      const uploaded = await Promise.all(
+        Array.from(files).map((file) => uploadToCloudinary(file))
+      );
+      setMediaUrls((prev) => {
+        const cleaned = prev.filter((u) => u.trim().length > 0);
+        return [...cleaned, ...uploaded];
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to upload image(s)."
+      );
+    } finally {
+      setUploadingMedia(false);
+    }
+  };
 
   // Cost helpers
   const updateCost = (idx: number, patch: Partial<TripCostInput>) =>
@@ -127,7 +151,7 @@ export default function CreateExpeditionPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !region.trim() || publishing) return;
+    if (!title.trim() || !region.trim() || publishing || uploadingMedia) return;
 
     setError(null);
     setPublishing(true);
@@ -390,9 +414,9 @@ export default function CreateExpeditionPage() {
             </div>
           </section>
 
-          {/* SECTION 2: Media (`TripMedia` table) */}
-          <section className="rounded-[30px] bg-[#f3f4f6] dark:bg-[#141922] p-6 sm:p-8 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* SECTION 2: Media (`TripMedia` table — Raw Upload + Direct URL) */}
+          <section className="rounded-[30px] bg-[#f3f4f6] dark:bg-[#141922] p-6 sm:p-8 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <span className="inline-flex h-[28px] items-center rounded-full bg-white dark:bg-[#171c26] px-3 text-[10px] font-semibold uppercase tracking-[0.08em]">
                   Section 2 · TripMedia
@@ -400,35 +424,73 @@ export default function CreateExpeditionPage() {
                 <h2 className="mt-2 text-[22px] font-medium tracking-[-0.03em]">
                   Cover &amp; gallery images
                 </h2>
+                <p className="mt-0.5 text-[12.5px] text-[#8b919b]">
+                  Upload raw photos directly to Cloudinary (max 8 MB · JPG, PNG, WebP, AVIF) or paste image URLs.
+                </p>
               </div>
-              <button
-                type="button"
-                onClick={addMedia}
-                className="h-9 rounded-full bg-white dark:bg-[#171c26] px-4 text-[12px] font-semibold hover:bg-[#0f141c] hover:text-white transition-colors"
-              >
-                + Add Image URL
-              </button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex h-9 cursor-pointer items-center rounded-full bg-[#2f6bff] px-4 text-[12px] font-semibold text-white transition-opacity hover:opacity-90">
+                  {uploadingMedia ? "Uploading..." : "↑ Upload Raw Image"}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/avif"
+                    multiple
+                    disabled={uploadingMedia}
+                    onChange={(e) => {
+                      handleRawImageUpload(e.target.files);
+                      e.target.value = "";
+                    }}
+                    className="hidden"
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={addMedia}
+                  className="h-9 rounded-full bg-white dark:bg-[#171c26] px-4 text-[12px] font-semibold hover:bg-[#0f141c] hover:text-white transition-colors"
+                >
+                  + Add Image URL
+                </button>
+              </div>
             </div>
 
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               {mediaUrls.map((url, idx) => (
-                <div key={idx} className="flex items-center gap-2">
+                <div
+                  key={idx}
+                  className="flex items-center gap-3 rounded-[16px] bg-white dark:bg-[#0b0e14] p-2.5"
+                >
+                  {url.trim() ? (
+                    <img
+                      src={url}
+                      alt={idx === 0 ? "Cover preview" : `Gallery preview ${idx + 1}`}
+                      className="h-12 w-16 shrink-0 rounded-[10px] object-cover bg-[#f3f4f6] dark:bg-[#141922]"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-16 shrink-0 items-center justify-center rounded-[10px] bg-[#f3f4f6] dark:bg-[#141922] text-[10px] font-medium text-[#8b919b]">
+                      {idx === 0 ? "Cover" : `#${idx + 1}`}
+                    </div>
+                  )}
+
                   <input
                     type="url"
                     placeholder={
                       idx === 0
-                        ? "Cover image URL (https://...)"
+                        ? "Cover image URL (or use ↑ Upload Raw Image above)"
                         : "Gallery image URL (https://...)"
                     }
                     value={url}
                     onChange={(e) => updateMedia(idx, e.target.value)}
-                    className="h-[44px] flex-1 rounded-[14px] bg-white dark:bg-[#0b0e14] px-4 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-[#2f6bff]"
+                    className="h-[40px] flex-1 rounded-[12px] bg-[#f3f4f6] dark:bg-[#141922] px-3.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#2f6bff]"
                   />
+
                   {mediaUrls.length > 1 && (
                     <button
                       type="button"
                       onClick={() => removeMedia(idx)}
-                      className="h-[44px] w-[44px] rounded-[14px] bg-white dark:bg-[#0b0e14] text-[#8b919b] hover:text-red-500"
+                      aria-label="Remove image"
+                      className="flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-[12px] text-[#8b919b] hover:bg-red-500/10 hover:text-red-500 transition-colors"
                     >
                       ✕
                     </button>
@@ -622,7 +684,7 @@ export default function CreateExpeditionPage() {
             </div>
           </section>
 
-          {/* Sticky-like Footer Actions */}
+          {/* Footer Actions */}
           <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
             <a
               href="/creator/dashboard"
@@ -632,10 +694,14 @@ export default function CreateExpeditionPage() {
             </a>
             <button
               type="submit"
-              disabled={publishing}
+              disabled={publishing || uploadingMedia}
               className="inline-flex h-[50px] items-center rounded-full bg-[#0f141c] dark:bg-[#eef0f4] px-8 text-[14px] font-semibold text-white dark:text-[#0b0e14] hover:bg-[#2f6bff] hover:text-white transition-colors disabled:opacity-50"
             >
-              {publishing ? "Publishing Expedition..." : "Publish Expedition →"}
+              {publishing
+                ? "Publishing Expedition..."
+                : uploadingMedia
+                ? "Uploading Images..."
+                : "Publish Expedition →"}
             </button>
           </div>
         </form>
