@@ -1,34 +1,42 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/useAuthStore";
 import { LINKS } from "./data";
 import { springStep } from "./physics";
 
 export function Navbar({
-  brand,
-  active,
-  compact,
-  reduced,
-  loginHref,
+  brand = "Romingooo",
+  active: activeProp,
+  compact: compactProp,
+  reduced: reducedProp,
+  loginHref = "/login",
   profileHref = "/profile",
   onGo,
 }: {
-  brand: string;
-  active: string;
-  compact: boolean;
-  reduced: boolean;
-  loginHref: string;
+  brand?: string;
+  active?: string;
+  compact?: boolean;
+  reduced?: boolean;
+  loginHref?: string;
   profileHref?: string;
-  onGo: (id: string) => void;
+  onGo?: (id: string) => void;
 }) {
+  const pathname = usePathname();
+  const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
 
-  const row = useRef(null as HTMLDivElement | null);
-  const ink = useRef(null as HTMLDivElement | null);
+  const isHome = pathname === "/";
+
+  const row = useRef<HTMLDivElement | null>(null);
+  const ink = useRef<HTMLDivElement | null>(null);
   const [hover, setHover] = useState("");
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [prefersReduced, setPrefersReduced] = useState(false);
+
   const s = useRef({
     l: 0,
     r: 0,
@@ -39,6 +47,40 @@ export function Navbar({
     raf: 0,
     init: false,
   });
+
+  // Automatically track scroll compactness & reduced motion on subpages
+  useEffect(() => {
+    if (compactProp !== undefined) return;
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [compactProp]);
+
+  useEffect(() => {
+    if (reducedProp !== undefined) return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setPrefersReduced(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setPrefersReduced(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [reducedProp]);
+
+  const compact = compactProp ?? scrolled;
+  const reduced = reducedProp ?? prefersReduced;
+
+  // Auto-detect active pill on subpages if parent didn't pass `active`
+  const inferredActive = isHome
+    ? activeProp ?? ""
+    : pathname.startsWith("/trips")
+    ? "trips"
+    : pathname.startsWith("/planner")
+    ? "planner"
+    : pathname.startsWith("/creator")
+    ? "creator"
+    : activeProp ?? "";
+
+  const active = activeProp ?? inferredActive;
   const target = hover || (compact ? active : "");
 
   const isAuthenticated = hasHydrated && Boolean(user);
@@ -54,6 +96,30 @@ export function Navbar({
     .toUpperCase();
   const accountHref =
     user?.role === "CREATOR" ? "/creator/dashboard" : profileHref;
+
+  const handleNav = (id: string) => {
+    setOpen(false);
+    if (onGo) {
+      onGo(id);
+      return;
+    }
+    if (id === "home") {
+      if (isHome) {
+        window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+      } else {
+        router.push("/");
+      }
+      return;
+    }
+    if (isHome) {
+      const targetEl = document.getElementById(id);
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
+        return;
+      }
+    }
+    router.push(`/#${id}`);
+  };
 
   useEffect(() => {
     const el = row.current;
@@ -127,7 +193,7 @@ export function Navbar({
     LINKS.map((l) => (
       <a
         key={l.id}
-        href={"#" + l.id}
+        href={isHome ? "#" + l.id : "/#" + l.id}
         data-id={copy ? undefined : l.id}
         className="hj-link"
         tabIndex={copy ? -1 : undefined}
@@ -137,7 +203,7 @@ export function Navbar({
         onBlur={copy ? undefined : () => setHover("")}
         onClick={(e) => {
           e.preventDefault();
-          onGo(l.id);
+          handleNav(l.id);
         }}
       >
         {l.label}
@@ -154,8 +220,11 @@ export function Navbar({
       >
         <a
           className="hj-brand"
-          href="#home"
-          onClick={(e) => (e.preventDefault(), onGo("home"))}
+          href={isHome ? "#home" : "/"}
+          onClick={(e) => {
+            e.preventDefault();
+            handleNav("home");
+          }}
         >
           <i>
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -164,6 +233,7 @@ export function Navbar({
           </i>
           {brand}
         </a>
+
         <div
           className="hj-links"
           ref={row}
@@ -199,7 +269,6 @@ export function Navbar({
             >
               {initials}
             </span>
-            {/* {displayName} */}
           </a>
         ) : (
           <a className="hj-login" href={loginHref}>
@@ -230,14 +299,18 @@ export function Navbar({
           <i />
           <i />
         </button>
+
         <div className="hj-drop" data-open={open ? "" : undefined}>
           {LINKS.map((l) => (
             <a
               key={l.id}
-              href={"#" + l.id}
+              href={isHome ? "#" + l.id : "/#" + l.id}
               tabIndex={open ? 0 : -1}
               aria-current={active === l.id ? "true" : undefined}
-              onClick={(e) => (e.preventDefault(), setOpen(false), onGo(l.id))}
+              onClick={(e) => {
+                e.preventDefault();
+                handleNav(l.id);
+              }}
             >
               {l.label}
               {l.badge && <span className="hj-badge">{l.badge}</span>}
