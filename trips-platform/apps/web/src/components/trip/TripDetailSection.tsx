@@ -20,7 +20,7 @@ export default function TripDetailSection({
   return (
     <main className="min-h-screen w-full bg-white dark:bg-[#0b0e14] text-[#0f141c] dark:text-[#eef0f4] font-sans antialiased">
       {/* Top Bar */}
-      <header className="mx-auto flex max-w-[1300px] items-center justify-between px-4 py-6 sm:px-8">
+      {/* <header className="mx-auto flex max-w-[1300px] items-center justify-between px-4 py-6 sm:px-8">
         <a
           href={tripsHref}
           className="inline-flex items-center gap-2 rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-4 py-2 text-[12.5px] font-medium text-[#0f141c] dark:text-[#eef0f4] hover:bg-[#e7e8eb]"
@@ -31,7 +31,7 @@ export default function TripDetailSection({
         <span className="text-[12.5px] font-medium text-[#8b919b]">
           {trip.region} · {trip.difficulty}
         </span>
-      </header>
+      </header> */}
 
       <div className="mx-auto max-w-[1300px] px-4 pb-24 sm:px-8">
         {/* Full-Width Rounded Hero Banner */}
