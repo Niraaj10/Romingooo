@@ -92,14 +92,35 @@ export async function presignImageUpload(userId: string, contentType: string, si
  * Verifies that a media URL submitted to POST /trips/:id/media genuinely originates
  * from this application's Cloudinary account and the uploading creator's folder.
  */
+// export function isOwnMediaUrl(url: string, userId?: string): boolean {
+//   const cloudName = env.CLOUDINARY_CLOUD_NAME;
+//   if (!cloudName) return false;
+//   const prefix = `https://res.cloudinary.com/${cloudName}/image/upload/`;
+//   if (!url.startsWith(prefix)) return false;
+//   if (userId && !url.includes(`/romingooo/trips/${userId}/`)) return false;
+//   return true;
+// }
+/**
+ * Now its can support the external Url also such as (Upsplash,etc)
+ */
 export function isOwnMediaUrl(url: string, userId?: string): boolean {
   const cloudName = env.CLOUDINARY_CLOUD_NAME;
-  if (!cloudName) return false;
-  const prefix = `https://res.cloudinary.com/${cloudName}/image/upload/`;
-  if (!url.startsWith(prefix)) return false;
-  if (userId && !url.includes(`/romingooo/trips/${userId}/`)) return false;
-  return true;
+  if (cloudName) {
+    const prefix = `https://res.cloudinary.com/${cloudName}/image/upload/`;
+    if (url.startsWith(prefix)) {
+      if (userId && !url.includes(`/romingooo/trips/${userId}/`)) return false;
+      return true;
+    }
+  }
+  // Allow valid external https image URLs if creator pastes a direct link
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
 }
+
 
 /**
  * Extracts the Cloudinary public_id from a delivery URL and deletes the asset
