@@ -11,7 +11,6 @@ import type { HostedBatch, NewExpeditionPayload } from "./types";
 import { PublishExpeditionModal } from "./PublishExpeditionModel";
 
 export default function CreatorDashboardSection({
-  homeHref = "/",
   tripsHref = "/trips",
   profileHref = "/profile",
 }: {
@@ -124,6 +123,7 @@ export default function CreatorDashboardSection({
       setError(
         err instanceof Error ? err.message : "Failed to publish expedition."
       );
+      throw err;
     }
   };
 
@@ -136,47 +136,14 @@ export default function CreatorDashboardSection({
 
   if (!hasHydrated || loading) {
     return (
-      <main className="flex min-h-screen w-full items-center justify-center bg-white dark:bg-[#0b0e14] text-[14px] text-[#8b919b]">
+      <main className="flex min-h-screen w-full items-center justify-center bg-white dark:bg-[#0b0e14] pt-24 text-[14px] text-[#8b919b]">
         Loading Creator Studio...
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen w-full bg-white dark:bg-[#0b0e14] text-[#0f141c] dark:text-[#eef0f4] font-sans antialiased">
-      {/* Top Bar */}
-      <header className="mx-auto flex max-w-[1340px] items-center justify-between px-4 py-6 sm:px-8">
-        <a
-          href={homeHref}
-          className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em]"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            className="h-[18px] w-[18px]"
-            aria-hidden="true"
-          >
-            <path d="M2 20 9.5 7l3.6 6.2L15.5 9 22 20H2Z" />
-          </svg>
-          Romingooo
-        </a>
-
-        <div className="flex items-center gap-2.5">
-          <a
-            href={tripsHref}
-            className="hidden sm:inline-flex h-[40px] items-center rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-4 text-[12.5px] font-medium hover:bg-[#e7e8eb]"
-          >
-            Public Marketplace
-          </a>
-          <a
-            href={profileHref}
-            className="inline-flex h-[40px] items-center rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-4 text-[12.5px] font-medium hover:bg-[#e7e8eb]"
-          >
-            Profile
-          </a>
-        </div>
-      </header>
-
+    <main className="min-h-screen w-full bg-white dark:bg-[#0b0e14] pt-24 sm:pt-28 text-[#0f141c] dark:text-[#eef0f4] font-sans antialiased">
       <div className="mx-auto max-w-[1340px] space-y-6 px-4 pb-24 sm:px-8">
         {error && (
           <div
@@ -222,13 +189,28 @@ export default function CreatorDashboardSection({
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setModalOpen(true)}
-              className="inline-flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-white px-7 text-[14px] font-semibold text-[#0f141c] transition-transform duration-300 hover:-translate-y-0.5 hover:bg-[#2f6bff] hover:text-white"
-            >
-              + Publish New Expedition
-            </button>
+            {/* Action Group: Publish + Marketplace + Profile */}
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <a
+                href={tripsHref}
+                className="inline-flex h-[48px] items-center justify-center rounded-full bg-white/10 px-5 text-[13.5px] font-medium text-white ring-1 ring-white/15 transition-colors hover:bg-white/20"
+              >
+                Marketplace
+              </a>
+              <a
+                href={profileHref}
+                className="inline-flex h-[48px] items-center justify-center rounded-full bg-white/10 px-5 text-[13.5px] font-medium text-white ring-1 ring-white/15 transition-colors hover:bg-white/20"
+              >
+                View Profile
+              </a>
+              <a
+                href="/creator/trips/new"
+                className="inline-flex h-[48px] items-center justify-center gap-2 rounded-full bg-white px-6 text-[13.5px] font-semibold text-[#0f141c] transition-transform duration-300 hover:-translate-y-0.5 hover:bg-[#2f6bff] hover:text-white"
+              >
+                + Publish New Expedition
+              </a>
+
+            </div>
           </div>
 
           {/* KPI Strip */}
@@ -321,41 +303,35 @@ export default function CreatorDashboardSection({
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <div className="flex items-center gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            {/* Backend Publication Status Pill */}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {/* Backend Publication Status Pill */}
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] ${batch.tripStatus === "PUBLISHED"
+                                ? "bg-[#2f6bff]/12 text-[#2f6bff]"
+                                : batch.tripStatus === "SOLD_OUT"
+                                  ? "bg-red-500/15 text-red-600"
+                                  : batch.tripStatus === "CLOSED"
+                                    ? "bg-zinc-500/15 text-zinc-600 dark:text-zinc-400"
+                                    : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                              }`}
+                          >
+                            {batch.tripStatus.replace("_", " ")}
+                          </span>
+
+                          {/* Seat Availability Pill */}
+                          {batch.tripStatus === "PUBLISHED" ||
+                            batch.tripStatus === "SOLD_OUT" ? (
                             <span
-                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] ${batch.tripStatus === "PUBLISHED"
-                                  ? "bg-[#2f6bff]/12 text-[#2f6bff]"
-                                  : batch.tripStatus === "SOLD_OUT"
-                                    ? "bg-red-500/15 text-red-600"
-                                    : batch.tripStatus === "CLOSED"
-                                      ? "bg-zinc-500/15 text-zinc-600 dark:text-zinc-400"
-                                      : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                              className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${batch.status === "Sold Out"
+                                  ? "bg-red-500/15 text-red-600"
+                                  : batch.status === "Filling Fast"
+                                    ? "bg-amber-500/15 text-amber-700"
+                                    : "bg-emerald-500/15 text-emerald-700"
                                 }`}
                             >
-                              {batch.tripStatus.replace("_", " ")}
+                              {batch.status}
                             </span>
-
-                            {/* Seat Availability Pill */}
-                            {batch.tripStatus === "PUBLISHED" ||
-                              batch.tripStatus === "SOLD_OUT" ? (
-                              <span
-                                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${batch.status === "Sold Out"
-                                    ? "bg-red-500/15 text-red-600"
-                                    : batch.status === "Filling Fast"
-                                      ? "bg-amber-500/15 text-amber-700"
-                                      : "bg-emerald-500/15 text-emerald-700"
-                                  }`}
-                              >
-                                {batch.status}
-                              </span>
-                            ) : null}
-
-                            <span className="text-[12px] text-[#8b919b]">
-                              {batch.region} · {batch.days} Days
-                            </span>
-                          </div>
+                          ) : null}
 
                           <span className="text-[12px] text-[#8b919b]">
                             {batch.region} · {batch.days} Days
@@ -373,7 +349,7 @@ export default function CreatorDashboardSection({
 
                       {/* Public Link + Quick Seat Counter Adjuster */}
                       <div className="flex flex-wrap items-center gap-2">
-                      <button
+                        <button
                           type="button"
                           disabled={
                             batch.tripStatus !== "PUBLISHED" &&
@@ -383,13 +359,12 @@ export default function CreatorDashboardSection({
                           className="inline-flex h-9 items-center rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-3.5 text-[12px] font-medium text-[#0f141c] dark:text-[#eef0f4] hover:bg-[#0f141c] hover:text-white transition-colors disabled:opacity-45 disabled:pointer-events-none"
                         >
                           {batch.tripStatus !== "PUBLISHED" &&
-                          batch.tripStatus !== "SOLD_OUT"
+                            batch.tripStatus !== "SOLD_OUT"
                             ? "Draft (Not Public)"
                             : copiedSlug === batch.slug
-                            ? "Link Copied!"
-                            : "Copy Public Link ↗"}
+                              ? "Link Copied!"
+                              : "Copy Public Link ↗"}
                         </button>
-
 
                         <div className="flex items-center gap-2 rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-3 py-1.5">
                           <button

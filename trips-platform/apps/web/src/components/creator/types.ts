@@ -29,15 +29,47 @@ export interface HostedBatch {
     requestedAt: string;
     status: "New" | "Confirmed" | "Follow-up";
   };
+
+  export interface TripCostInput {
+    label: string;
+    amountInr: number;
+    included: boolean;
+  }
   
-  export type NewExpeditionPayload = {
+  export interface TripStopInput {
+    name: string;
+    startTime?: string;
+    durationMin?: number;
+    notes?: string;
+  }
+  
+  export interface TripDayInput {
+    dayNumber: number;
     title: string;
-    region: string;
-    category: "Himalayas" | "Coastal" | "Northeast" | "Heritage";
-    departureDate: string;
+    notes?: string;
+    stops: TripStopInput[];
+  }
+  
+  export interface NewExpeditionPayload {
+    // Core `Trip` table
+    title: string;
+    region: string; // -> destination
+    category: "Himalayas" | "Northeast" | "Coastal" | "Heritage";
+    departureDate: string; // -> startDate (ISO YYYY-MM-DD)
+    endDate?: string; // -> endDate (optional, computed from days if omitted)
     days: number;
-    priceInr: number;
-    totalSeats: number;
+    priceInr: number; // -> pricePerSlotInr
+    totalSeats: number; // -> totalSlots
     summary: string;
-  };
+    description?: string;
+    terms?: string;
+    difficulty?: "Easy" | "Moderate" | "Challenging";
+    // `TripMedia` table
+    mediaUrls?: string[];
+    // `TripCost` table (inclusions & exclusions)
+    costs?: TripCostInput[];
+    // `Itinerary` -> `ItineraryDay` -> `Stop` tables
+    itinerary?: TripDayInput[];
+  }
+  
   

@@ -120,7 +120,7 @@ export default function CreatorApplySection({
 
   return (
     <main className="min-h-screen w-full bg-white dark:bg-[#0b0e14] text-[#0f141c] dark:text-[#eef0f4] font-sans antialiased">
-      <header className="mx-auto flex max-w-[1100px] items-center justify-between px-4 py-6 sm:px-8">
+      {/* <header className="mx-auto flex max-w-[1100px] items-center justify-between px-4 py-6 sm:px-8">
         <a
           href={homeHref}
           className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em]"
@@ -144,7 +144,7 @@ export default function CreatorApplySection({
             Open Creator Studio →
           </a>
         )}
-      </header>
+      </header> */}
 
       <div className="mx-auto max-w-[760px] px-4 pt-4 pb-24 sm:px-8">
         <span className="inline-flex h-[34px] items-center rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-4 text-[10px] font-semibold uppercase tracking-[0.08em]">
