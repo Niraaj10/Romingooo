@@ -39,9 +39,9 @@ function mapTripToBatch(raw: RawTrip): HostedBatch {
   const days =
     start && end
       ? Math.max(
-          1,
-          Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1
-        )
+        1,
+        Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1
+      )
       : Number(raw.days ?? 5);
 
   const tripStatus = String(
@@ -52,14 +52,14 @@ function mapTripToBatch(raw: RawTrip): HostedBatch {
     tripStatus === "DRAFT"
       ? "Draft"
       : tripStatus === "PENDING_REVIEW"
-      ? "Under Review"
-      : tripStatus === "CLOSED"
-      ? "Closed"
-      : tripStatus === "SOLD_OUT" || slotsLeft === 0
-      ? "Sold Out"
-      : slotsLeft <= 3
-      ? "Filling Fast"
-      : "Live";
+        ? "Under Review"
+        : tripStatus === "CLOSED"
+          ? "Closed"
+          : tripStatus === "SOLD_OUT" || slotsLeft === 0
+            ? "Sold Out"
+            : slotsLeft <= 3
+              ? "Filling Fast"
+              : "Live";
 
   return {
     id: String(raw.id),
@@ -69,10 +69,10 @@ function mapTripToBatch(raw: RawTrip): HostedBatch {
     category: (raw.category ?? "Himalayas") as HostedBatch["category"],
     departureDate: start
       ? start.toLocaleDateString("en-IN", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        })
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
       : "Upcoming",
     days,
     priceInr: Number(raw.pricePerSlotInr ?? 0),
@@ -113,7 +113,7 @@ export const creatorsApi = {
   },
 
   async listMyTrips(): Promise<HostedBatch[]> {
-    const data = await apiRequest<RawTrip[]>("/creators/me/trips", {
+    const data = await apiRequest<RawTrip[]>("/creator/trips", {
       method: "GET",
     });
     return Array.isArray(data) ? data.map(mapTripToBatch) : [];
@@ -142,14 +142,25 @@ export const creatorsApi = {
       body: {
         title: payload.title,
         destination: payload.region,
-        summary: payload.summary,
-        description: payload.description,
-        terms: payload.terms,
+        description: payload.description ?? payload.summary,
         startDate: start.toISOString(),
         endDate: end.toISOString(),
         pricePerSlotInr: payload.priceInr,
         totalSlots: payload.totalSeats,
+
+        difficulty: payload.difficulty,
+        fitnessLevel: payload.fitnessLevel,
+        bookingDeadline: payload.bookingDeadline
+          ? new Date(`${payload.bookingDeadline}T23:59:59.000Z`).toISOString()
+          : undefined,
+        inclusions: payload.inclusions ?? [],
+        exclusions: payload.exclusions ?? [],
+        safetyNotes: payload.safetyNotes,
+        termsText: payload.termsText,
+
         costs: (payload.costs ?? []).map((c) => ({
+          category:
+            c.category?.trim() || (c.included ? "INCLUSION" : "EXCLUSION"),
           label: c.label.trim(),
           amountInr: Number(c.amountInr) || 0,
           included: Boolean(c.included),
@@ -164,18 +175,26 @@ export const creatorsApi = {
 
     if (mediaUrls.length > 0) {
       await Promise.all(
-        mediaUrls.map((url, position) =>
-          apiRequest(`/trips/${encodeURIComponent(created.id)}/media`, {
-            method: "POST",
-            body: {
-              url,
-              kind: "IMAGE",
-              position,
-            },
-          }).catch(() => {})
-        )
+        mediaUrls.map(async (url, position) => {
+          try {
+            await apiRequest(`/trips/${encodeURIComponent(created.id)}/media`, {
+              method: "POST",
+              body: {
+                url,
+                kind: position === 0 ? "COVER" : "GALLERY",
+                position,
+              },
+            });
+          } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            throw new Error(
+              `Trip created, but failed to save media #${position + 1} (${url}): ${message}`
+            );
+          }
+        })
       );
     }
+
 
     // 3. Persist `CREATOR` Itinerary -> ItineraryDay -> Stop
     if (payload.itinerary && payload.itinerary.length > 0) {
@@ -197,7 +216,7 @@ export const creatorsApi = {
               })),
           })),
         },
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     return mapTripToBatch(created);
