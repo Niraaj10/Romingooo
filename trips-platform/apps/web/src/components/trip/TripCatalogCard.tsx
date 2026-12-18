@@ -13,23 +13,50 @@ export function TripCatalogCard({
   trip,
   assetBase,
   hidden = false,
-  onOpen,
+  onOpenAction,
 }: {
   trip: CreatorExpedition & {
     pricePerSlotInr?: number;
+    coverUrl?: string | null;
+    startDate?: string;
+    endDate?: string;
+    description?: string;
     media?: { url: string }[];
   };
   assetBase: string;
   hidden?: boolean;
-  onOpen: (el: HTMLElement) => void;
+  onOpenAction: (el: HTMLElement) => void;
 }) {
-  const rawImg = trip.image || trip.media?.[0]?.url || "";
+  const rawImg = trip.image || trip.coverUrl || trip.media?.[0]?.url || "";
   const imgSrc = resolveImageUrl(rawImg, assetBase);
-  console.log(trip)
 
   const rawPrice = trip.priceInr ?? trip.pricePerSlotInr ?? 0;
   const priceLabel = `₹${Number(rawPrice).toLocaleString("en-IN")}`;
-  const daysLabel = trip.days ? `${trip.days} Days` : "Upcoming";
+
+  const start = trip.startDate ? new Date(trip.startDate) : null;
+  const end = trip.endDate ? new Date(trip.endDate) : null;
+
+  const departureLabel =
+    trip.nextDeparture ||
+    (start
+      ? start.toLocaleDateString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        })
+      : "Upcoming");
+
+  const computedDays =
+    trip.days ??
+    (start && end
+      ? Math.max(
+          1,
+          Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1
+        )
+      : undefined);
+  const daysLabel = computedDays ? `${computedDays} Days` : "Upcoming";
+
+  const summaryText = trip.summary || trip.description?.slice(0, 140) || "";
 
   return (
     <div
@@ -54,11 +81,11 @@ export function TripCatalogCard({
           ? undefined
           : "linear-gradient(145deg, #243055 0%, #0e1422 100%)",
       }}
-      onClick={(e) => onOpen(e.currentTarget)}
+      onClick={(e) => onOpenAction(e.currentTarget)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          onOpen(e.currentTarget);
+          onOpenAction(e.currentTarget);
         }
       }}
     >
@@ -93,9 +120,9 @@ export function TripCatalogCard({
           <h3>{trip.title}</h3>
           <span className="hj-price">{priceLabel}</span>
         </div>
-        <p>{trip.summary}</p>
+        {summaryText && <p>{summaryText}</p>}
         <div className="hj-chips">
-          <span>{trip.nextDeparture}</span>
+          <span>{departureLabel}</span>
           <span>{daysLabel}</span>
         </div>
         <button

@@ -29,8 +29,10 @@ interface RawPublicTrip {
   startDate: string;
   endDate: string;
   pricePerSlotInr: number;
-  totalSlots: number;
+  totalSlots?: number;
   slotsLeft: number;
+  coverUrl?: string | null;
+  creatorHandle?: string;
   difficulty?: string | null;
   inclusions?: string[];
   exclusions?: string[];
@@ -46,6 +48,7 @@ interface RawPublicTrip {
     days?: { dayNumber: number; title: string; notes?: string | null }[];
   }[];
 }
+
 
 function mapRawTripToExpedition(raw: RawPublicTrip): CreatorExpedition {
   const start = raw.startDate ? new Date(raw.startDate) : null;
@@ -83,7 +86,7 @@ function mapRawTripToExpedition(raw: RawPublicTrip): CreatorExpedition {
     summary:
       raw.description?.slice(0, 140) ||
       "Verified creator-led small-group expedition with direct WhatsApp booking.",
-    image: raw.media?.[0]?.url || "",
+    image: raw.coverUrl || raw.media?.[0]?.url || "",
     inclusions: raw.inclusions ?? [],
     exclusions: raw.exclusions ?? [],
     creator: {
@@ -107,23 +110,63 @@ function mapRawTripToExpedition(raw: RawPublicTrip): CreatorExpedition {
   };
 }
 
-function toFeaturedTrip(trip: CreatorExpedition): FeaturedTrip {
-  const isFullUrl = /^https?:\/\//i.test(trip.image);
+function toFeaturedTrip(
+  trip: CreatorExpedition & {
+    pricePerSlotInr?: number;
+    coverUrl?: string | null;
+    startDate?: string;
+    endDate?: string;
+    description?: string;
+    slotsLeft?: number;
+    totalSlots?: number;
+    destination?: string;
+  }
+): FeaturedTrip {
+  const rawPrice = Number(trip.priceInr ?? trip.pricePerSlotInr ?? 0);
+  const img = trip.image || trip.coverUrl || "";
+  const isFullUrl = /^https?:\/\//i.test(img);
+
+  const start = trip.startDate ? new Date(trip.startDate) : null;
+  const end = trip.endDate ? new Date(trip.endDate) : null;
+  const days =
+    trip.days ??
+    (start && end
+      ? Math.max(
+          1,
+          Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1
+        )
+      : 4);
+
+  const spotsLeft = trip.spotsLeft ?? trip.slotsLeft ?? 0;
+  const totalSpots = trip.totalSpots ?? trip.totalSlots ?? 12;
+
   return {
     id: trip.id,
     slug: trip.slug,
     name: trip.title,
-    price: `₹${trip.priceInr.toLocaleString("en-IN")}`,
-    blurb: trip.summary,
-    start: trip.nextDeparture,
-    days: `${trip.days} Days`,
-    season: trip.category,
-    group: `${trip.spotsLeft}/${trip.totalSpots} slots left`,
-    peak: trip.region,
-    imageKey: isFullUrl ? trip.image : trip.image.replace(/\.webp$/i, ""),
+    price: `₹${rawPrice.toLocaleString("en-IN")}`,
+    blurb:
+      trip.summary ||
+      trip.description?.slice(0, 140) ||
+      "Verified creator-led small-group expedition.",
+    start:
+      trip.nextDeparture ||
+      (start
+        ? start.toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          })
+        : "Upcoming"),
+    days: `${days} Days`,
+    season: trip.category || "All",
+    group: `${spotsLeft}/${totalSpots} slots left`,
+    peak: trip.region || trip.destination || "India",
+    imageKey: isFullUrl ? img : img.replace(/\.webp$/i, ""),
     plan: (trip.itinerary ?? []).map((step) => step.title),
   };
 }
+
 
 export default function TripsMarketplaceSection({
   expeditions,
@@ -336,7 +379,7 @@ export default function TripsMarketplaceSection({
                 trip={trip}
                 assetBase={assetBase}
                 hidden={sheet?.i === i}
-                onOpen={(el) => {
+                onOpenAction={(el) => {
                   cardEls.current[i] = el;
                   const r = rectOf(el);
                   if (r) setSheet({ i, from: r });
