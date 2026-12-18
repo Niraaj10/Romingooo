@@ -13,30 +13,57 @@ import type {
 export default function CreateExpeditionPage() {
   const router = useRouter();
 
-  // 1. Core Trip Details
+  // 1. Core Trip Details (`Trip` table)
   const [title, setTitle] = useState("");
   const [region, setRegion] = useState("");
   const [category, setCategory] =
     useState<NewExpeditionPayload["category"]>("Himalayas");
   const [difficulty, setDifficulty] =
     useState<NonNullable<NewExpeditionPayload["difficulty"]>>("Moderate");
+  const [fitnessLevel, setFitnessLevel] = useState("Beginner-friendly");
   const [departureDate, setDepartureDate] = useState("2027-03-15");
+  const [bookingDeadline, setBookingDeadline] = useState("");
   const [days, setDays] = useState(5);
   const [priceInr, setPriceInr] = useState(14500);
   const [totalSeats, setTotalSeats] = useState(12);
   const [summary, setSummary] = useState("");
   const [description, setDescription] = useState("");
-  const [terms, setTerms] = useState("");
+  const [safetyNotes, setSafetyNotes] = useState("");
+  const [termsText, setTermsText] = useState("");
+
+  // `Trip.inclusions` & `Trip.exclusions` (String[])
+  const [inclusions, setInclusions] = useState<string[]>([
+    "Handpicked group stays",
+    "Local transfers & guided experiences",
+  ]);
+  const [exclusions, setExclusions] = useState<string[]>([
+    "Flights / train tickets to pickup point",
+  ]);
 
   // 2. TripMedia (Raw Cloudinary Upload + Direct URLs)
   const [mediaUrls, setMediaUrls] = useState<string[]>([""]);
   const [uploadingMedia, setUploadingMedia] = useState(false);
 
-  // 3. TripCost (Inclusions & Exclusions)
+  // 3. TripCost (Cost breakdown rows with required `category`)
   const [costs, setCosts] = useState<TripCostInput[]>([
-    { label: "Handpicked group stays", amountInr: 0, included: true },
-    { label: "Local transfers & guided experiences", amountInr: 0, included: true },
-    { label: "Flights / train tickets to pickup point", amountInr: 0, included: false },
+    {
+      category: "STAY",
+      label: "Handpicked group stays",
+      amountInr: 0,
+      included: true,
+    },
+    {
+      category: "TRANSPORT",
+      label: "Local transfers & guided experiences",
+      amountInr: 0,
+      included: true,
+    },
+    {
+      category: "OTHER",
+      label: "Flights / train tickets to pickup point",
+      amountInr: 0,
+      included: false,
+    },
   ]);
 
   // 4. Itinerary -> ItineraryDay -> Stop
@@ -52,7 +79,7 @@ export default function CreateExpeditionPage() {
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Sync number of day rows nicely when user changes `days`
+  // Sync number of day rows when user changes `days`
   const handleDaysChange = (nextDays: number) => {
     const safe = Math.max(1, Math.min(21, nextDays || 1));
     setDays(safe);
@@ -69,6 +96,22 @@ export default function CreateExpeditionPage() {
       return prev.slice(0, safe);
     });
   };
+
+  // String array helpers (`inclusions` / `exclusions`)
+  const updateListItem = (
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    idx: number,
+    val: string
+  ) => setter((prev) => prev.map((item, i) => (i === idx ? val : item)));
+
+  const addListItem = (
+    setter: React.Dispatch<React.SetStateAction<string[]>>
+  ) => setter((prev) => [...prev, ""]);
+
+  const removeListItem = (
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    idx: number
+  ) => setter((prev) => prev.filter((_, i) => i !== idx));
 
   // Media helpers
   const updateMedia = (idx: number, val: string) =>
@@ -103,7 +146,15 @@ export default function CreateExpeditionPage() {
   const updateCost = (idx: number, patch: Partial<TripCostInput>) =>
     setCosts((prev) => prev.map((c, i) => (i === idx ? { ...c, ...patch } : c)));
   const addCost = (included: boolean) =>
-    setCosts((prev) => [...prev, { label: "", amountInr: 0, included }]);
+    setCosts((prev) => [
+      ...prev,
+      {
+        category: included ? "INCLUSION" : "EXCLUSION",
+        label: "",
+        amountInr: 0,
+        included,
+      },
+    ]);
   const removeCost = (idx: number) =>
     setCosts((prev) => prev.filter((_, i) => i !== idx));
 
@@ -158,7 +209,17 @@ export default function CreateExpeditionPage() {
 
     try {
       const cleanMedia = mediaUrls.map((u) => u.trim()).filter(Boolean);
-      const cleanCosts = costs.filter((c) => c.label.trim().length > 0);
+      const cleanCosts = costs
+        .filter((c) => c.label.trim().length > 0)
+        .map((c) => ({
+          ...c,
+          category:
+            c.category?.trim() || (c.included ? "INCLUSION" : "EXCLUSION"),
+          label: c.label.trim(),
+          amountInr: Number(c.amountInr) || 0,
+        }));
+      const cleanInclusions = inclusions.map((s) => s.trim()).filter(Boolean);
+      const cleanExclusions = exclusions.map((s) => s.trim()).filter(Boolean);
       const cleanItinerary = itinerary.map((d, idx) => ({
         dayNumber: idx + 1,
         title: d.title.trim() || `Day ${idx + 1}`,
@@ -171,7 +232,9 @@ export default function CreateExpeditionPage() {
         region: region.trim(),
         category,
         difficulty,
+        fitnessLevel: fitnessLevel.trim() || undefined,
         departureDate,
+        bookingDeadline: bookingDeadline || undefined,
         days,
         priceInr,
         totalSeats,
@@ -179,7 +242,10 @@ export default function CreateExpeditionPage() {
           summary.trim() ||
           "Curated small-group expedition hosted directly with zero commission.",
         description: description.trim() || undefined,
-        terms: terms.trim() || undefined,
+        inclusions: cleanInclusions,
+        exclusions: cleanExclusions,
+        safetyNotes: safetyNotes.trim() || undefined,
+        termsText: termsText.trim() || undefined,
         mediaUrls: cleanMedia,
         costs: cleanCosts,
         itinerary: cleanItinerary,
@@ -216,9 +282,8 @@ export default function CreateExpeditionPage() {
               </span>
             </h1>
             <p className="mt-1.5 text-[14px] text-[#8b919b]">
-              Fill in every section below—details, media, cost breakdown,
-              day-by-day itinerary, and stops are all saved straight to your
-              public trip page.
+              Fill in every section below—overview, logistics, safety,
+              inclusions, media, cost breakdown, and day-by-day stops.
             </p>
           </div>
         </div>
@@ -386,19 +451,72 @@ export default function CreateExpeditionPage() {
               />
             </div>
 
+            <div>
+              <label className="mb-1 block text-[11.5px] font-medium text-[#8b919b]">
+                Full Description
+              </label>
+              <textarea
+                rows={3}
+                placeholder="Detailed story, vibe, and who this trip is best suited for..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full rounded-[15px] bg-white dark:bg-[#0b0e14] p-3.5 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-[#2f6bff]"
+              />
+            </div>
+          </section>
+
+          {/* SECTION 1B: Logistics, Fitness, Safety & Terms (`Trip` table) */}
+          <section className="rounded-[30px] bg-[#f3f4f6] dark:bg-[#141922] p-6 sm:p-8 space-y-5">
+            <div>
+              <span className="inline-flex h-[28px] items-center rounded-full bg-white dark:bg-[#171c26] px-3 text-[10px] font-semibold uppercase tracking-[0.08em]">
+                Section 2 · Logistics &amp; Safety
+              </span>
+              <h2 className="mt-2 text-[22px] font-medium tracking-[-0.03em]">
+                Booking deadline, fitness &amp; terms
+              </h2>
+            </div>
+
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-[11.5px] font-medium text-[#8b919b]">
-                  Full Description (optional)
+                  Booking Deadline (optional)
+                </label>
+                <input
+                  type="date"
+                  value={bookingDeadline}
+                  onChange={(e) => setBookingDeadline(e.target.value)}
+                  className="h-[46px] w-full rounded-[15px] bg-white dark:bg-[#0b0e14] px-4 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-[#2f6bff]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11.5px] font-medium text-[#8b919b]">
+                  Fitness Level (optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g., Moderate stamina (5–8 km daily walk)"
+                  value={fitnessLevel}
+                  onChange={(e) => setFitnessLevel(e.target.value)}
+                  className="h-[46px] w-full rounded-[15px] bg-white dark:bg-[#0b0e14] px-4 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-[#2f6bff]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-[11.5px] font-medium text-[#8b919b]">
+                  Safety Notes (optional)
                 </label>
                 <textarea
                   rows={3}
-                  placeholder="Detailed story, vibe, and who this trip is best suited for..."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Acclimatization plan, gear advisories, medical notes..."
+                  value={safetyNotes}
+                  onChange={(e) => setSafetyNotes(e.target.value)}
                   className="w-full rounded-[15px] bg-white dark:bg-[#0b0e14] p-3.5 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-[#2f6bff]"
                 />
               </div>
+
               <div>
                 <label className="mb-1 block text-[11.5px] font-medium text-[#8b919b]">
                   Booking &amp; Cancellation Terms (optional)
@@ -406,20 +524,106 @@ export default function CreateExpeditionPage() {
                 <textarea
                   rows={3}
                   placeholder="e.g., 50% advance to reserve seat, refundable up to 14 days prior..."
-                  value={terms}
-                  onChange={(e) => setTerms(e.target.value)}
+                  value={termsText}
+                  onChange={(e) => setTermsText(e.target.value)}
                   className="w-full rounded-[15px] bg-white dark:bg-[#0b0e14] p-3.5 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-[#2f6bff]"
                 />
               </div>
             </div>
           </section>
 
-          {/* SECTION 2: Media (`TripMedia` table — Raw Upload + Direct URL) */}
+          {/* SECTION 2B: Highlights — Inclusions & Exclusions (`Trip.inclusions` / `Trip.exclusions`) */}
+          <section className="rounded-[30px] bg-[#f3f4f6] dark:bg-[#141922] p-6 sm:p-8 space-y-5">
+            <div>
+              <span className="inline-flex h-[28px] items-center rounded-full bg-white dark:bg-[#171c26] px-3 text-[10px] font-semibold uppercase tracking-[0.08em]">
+                Section 3 · Inclusions &amp; Exclusions
+              </span>
+              <h2 className="mt-2 text-[22px] font-medium tracking-[-0.03em]">
+                Trip highlights checklist
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    Inclusions
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => addListItem(setInclusions)}
+                    className="text-[12px] font-semibold text-[#2f6bff] hover:underline"
+                  >
+                    + Add
+                  </button>
+                </div>
+                {inclusions.map((item, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder="e.g., 3 nights boutique villa stay"
+                      value={item}
+                      onChange={(e) =>
+                        updateListItem(setInclusions, idx, e.target.value)
+                      }
+                      className="h-[40px] flex-1 rounded-[12px] bg-white dark:bg-[#0b0e14] px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#2f6bff]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeListItem(setInclusions, idx)}
+                      aria-label="Remove inclusion"
+                      className="flex h-[40px] w-[36px] items-center justify-center rounded-[12px] text-[#8b919b] hover:text-red-500"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-semibold text-[#8b919b]">
+                    Exclusions
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => addListItem(setExclusions)}
+                    className="text-[12px] font-semibold text-[#2f6bff] hover:underline"
+                  >
+                    + Add
+                  </button>
+                </div>
+                {exclusions.map((item, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder="e.g., Flights to pickup city"
+                      value={item}
+                      onChange={(e) =>
+                        updateListItem(setExclusions, idx, e.target.value)
+                      }
+                      className="h-[40px] flex-1 rounded-[12px] bg-white dark:bg-[#0b0e14] px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#2f6bff]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeListItem(setExclusions, idx)}
+                      aria-label="Remove exclusion"
+                      className="flex h-[40px] w-[36px] items-center justify-center rounded-[12px] text-[#8b919b] hover:text-red-500"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* SECTION 4: Media (`TripMedia` table — Raw Upload + Direct URL) */}
           <section className="rounded-[30px] bg-[#f3f4f6] dark:bg-[#141922] p-6 sm:p-8 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <span className="inline-flex h-[28px] items-center rounded-full bg-white dark:bg-[#171c26] px-3 text-[10px] font-semibold uppercase tracking-[0.08em]">
-                  Section 2 · TripMedia
+                  Section 4 · TripMedia
                 </span>
                 <h2 className="mt-2 text-[22px] font-medium tracking-[-0.03em]">
                   Cover &amp; gallery images
@@ -464,7 +668,11 @@ export default function CreateExpeditionPage() {
                   {url.trim() ? (
                     <img
                       src={url}
-                      alt={idx === 0 ? "Cover preview" : `Gallery preview ${idx + 1}`}
+                      alt={
+                        idx === 0
+                          ? "Cover preview"
+                          : `Gallery preview ${idx + 1}`
+                      }
                       className="h-12 w-16 shrink-0 rounded-[10px] object-cover bg-[#f3f4f6] dark:bg-[#141922]"
                     />
                   ) : (
@@ -500,15 +708,15 @@ export default function CreateExpeditionPage() {
             </div>
           </section>
 
-          {/* SECTION 3: Cost Breakdown (`TripCost` table) */}
+          {/* SECTION 5: Cost Breakdown (`TripCost` table) */}
           <section className="rounded-[30px] bg-[#f3f4f6] dark:bg-[#141922] p-6 sm:p-8 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="inline-flex h-[28px] items-center rounded-full bg-white dark:bg-[#171c26] px-3 text-[10px] font-semibold uppercase tracking-[0.08em]">
-                  Section 3 · TripCost
+                  Section 5 · TripCost
                 </span>
                 <h2 className="mt-2 text-[22px] font-medium tracking-[-0.03em]">
-                  What&apos;s included &amp; excluded
+                  Detailed cost breakdown
                 </h2>
               </div>
               <div className="flex gap-2">
@@ -517,14 +725,14 @@ export default function CreateExpeditionPage() {
                   onClick={() => addCost(true)}
                   className="h-9 rounded-full bg-emerald-500/15 px-3.5 text-[12px] font-semibold text-emerald-700 dark:text-emerald-300"
                 >
-                  + Inclusion
+                  + Included Cost
                 </button>
                 <button
                   type="button"
                   onClick={() => addCost(false)}
                   className="h-9 rounded-full bg-white dark:bg-[#171c26] px-3.5 text-[12px] font-semibold"
                 >
-                  + Exclusion
+                  + Excluded Cost
                 </button>
               </div>
             </div>
@@ -535,12 +743,30 @@ export default function CreateExpeditionPage() {
                   key={idx}
                   className="grid grid-cols-1 gap-2 rounded-[16px] bg-white dark:bg-[#0b0e14] p-3 sm:grid-cols-12 sm:items-center"
                 >
+                  <select
+                    value={
+                      cost.category ||
+                      (cost.included ? "INCLUSION" : "EXCLUSION")
+                    }
+                    onChange={(e) =>
+                      updateCost(idx, { category: e.target.value })
+                    }
+                    className="h-[40px] rounded-[12px] bg-[#f3f4f6] dark:bg-[#141922] px-2.5 text-[12.5px] sm:col-span-2"
+                  >
+                    <option value="STAY">Stay</option>
+                    <option value="TRANSPORT">Transport</option>
+                    <option value="FOOD">Food</option>
+                    <option value="ACTIVITY">Activity</option>
+                    <option value="INCLUSION">Inclusion</option>
+                    <option value="EXCLUSION">Exclusion</option>
+                    <option value="OTHER">Other</option>
+                  </select>
                   <input
                     type="text"
                     placeholder="e.g., 4 nights in heated homestay"
                     value={cost.label}
                     onChange={(e) => updateCost(idx, { label: e.target.value })}
-                    className="h-[40px] rounded-[12px] bg-[#f3f4f6] dark:bg-[#141922] px-3 text-[13px] sm:col-span-6 focus:outline-none focus:ring-2 focus:ring-[#2f6bff]"
+                    className="h-[40px] rounded-[12px] bg-[#f3f4f6] dark:bg-[#141922] px-3 text-[13px] sm:col-span-5 focus:outline-none focus:ring-2 focus:ring-[#2f6bff]"
                   />
                   <input
                     type="number"
@@ -550,7 +776,7 @@ export default function CreateExpeditionPage() {
                     onChange={(e) =>
                       updateCost(idx, { amountInr: Number(e.target.value) })
                     }
-                    className="h-[40px] rounded-[12px] bg-[#f3f4f6] dark:bg-[#141922] px-3 text-[13px] sm:col-span-3 focus:outline-none focus:ring-2 focus:ring-[#2f6bff]"
+                    className="h-[40px] rounded-[12px] bg-[#f3f4f6] dark:bg-[#141922] px-3 text-[13px] sm:col-span-2 focus:outline-none focus:ring-2 focus:ring-[#2f6bff]"
                   />
                   <select
                     value={cost.included ? "true" : "false"}
@@ -565,6 +791,7 @@ export default function CreateExpeditionPage() {
                   <button
                     type="button"
                     onClick={() => removeCost(idx)}
+                    aria-label="Remove cost row"
                     className="h-[40px] rounded-[12px] text-[#8b919b] hover:text-red-500 sm:col-span-1"
                   >
                     ✕
@@ -574,12 +801,12 @@ export default function CreateExpeditionPage() {
             </div>
           </section>
 
-          {/* SECTION 4: Day-by-Day Itinerary & Stops (`Itinerary`, `ItineraryDay`, `Stop`) */}
+          {/* SECTION 6: Day-by-Day Itinerary & Stops (`Itinerary`, `ItineraryDay`, `Stop`) */}
           <section className="rounded-[30px] bg-[#f3f4f6] dark:bg-[#141922] p-6 sm:p-8 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="inline-flex h-[28px] items-center rounded-full bg-white dark:bg-[#171c26] px-3 text-[10px] font-semibold uppercase tracking-[0.08em]">
-                  Section 4 · Itinerary &amp; Stops
+                  Section 6 · Itinerary &amp; Stops
                 </span>
                 <h2 className="mt-2 text-[22px] font-medium tracking-[-0.03em]">
                   Day-by-day plan ({itinerary.length} days)

@@ -31,6 +31,7 @@ export interface HostedBatch {
   };
 
   export interface TripCostInput {
+    category?: string;
     label: string;
     amountInr: number;
     included: boolean;
@@ -70,6 +71,13 @@ export interface HostedBatch {
     costs?: TripCostInput[];
     // `Itinerary` -> `ItineraryDay` -> `Stop` tables
     itinerary?: TripDayInput[];
+    fitnessLevel?: string;
+    bookingDeadline?: string;
+    inclusions?: string[];
+    exclusions?: string[];
+    safetyNotes?: string;
+    termsText?: string;
+  
   }
   
   
