@@ -84,12 +84,17 @@ export const tripsService = {
         take: query.limit + 1,
         ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
         include: {
-          media: { where: { kind: "COVER" }, take: 1 },
+          // media: { where: { kind: "COVER" }, take: 1 },
+          media: {
+            orderBy: [{ position: "asc" }],
+            take: 5,
+          },
           creator: { select: { handle: true } },
         },
       });
 
       const page = rows.slice(0, query.limit);
+      console.log("listPublic media:", page.map((t) => ({ slug: t.slug, media: t.media })));
       return {
         items: page.map((t) => ({
           id: t.id,
@@ -101,7 +106,7 @@ export const tripsService = {
           pricePerSlotInr: t.pricePerSlotInr,
           slotsLeft: t.slotsLeft,
           soldOut: t.status === "SOLD_OUT" || t.slotsLeft === 0,
-          coverUrl: t.media[0]?.url ?? null,
+          coverUrl: t.media.find((m) => m.kind === "COVER")?.url ?? t.media[0]?.url ?? null,
           creatorHandle: t.creator.handle,
         })),
         nextCursor: rows.length > query.limit ? (page[page.length - 1]?.id ?? null) : null,
