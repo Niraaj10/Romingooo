@@ -98,7 +98,11 @@ import {
         >
           <div className="hj-sheet-media">
             <img
-              src={base + tour.imageKey + ".webp"}
+              src={
+                /^https?:\/\//i.test(tour.imageKey)
+                  ? tour.imageKey
+                  : base + tour.imageKey + ".webp"
+              }
               alt=""
               width={720}
               height={900}
