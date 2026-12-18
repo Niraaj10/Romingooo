@@ -4,43 +4,191 @@ import { useState } from "react";
 import { buildWhatsAppBookingUrl, DEFAULT_ASSET_BASE } from "./data";
 import type { CreatorExpedition } from "./types";
 
+export interface PrismaTripCost {
+  id?: string;
+  category?: string;
+  label: string;
+  amountInr: number;
+  included: boolean;
+}
+
+export interface PrismaTripMedia {
+  id?: string;
+  url: string;
+  alt?: string | null;
+}
+
+export interface PrismaItineraryStop {
+  id?: string;
+  name: string;
+  startTime?: string | null;
+  notes?: string | null;
+}
+
+export interface PrismaItineraryDay {
+  id?: string;
+  dayNumber: number;
+  title: string;
+  notes?: string | null;
+  stops?: PrismaItineraryStop[];
+}
+
+export interface PrismaItinerary {
+  id?: string;
+  days?: PrismaItineraryDay[];
+}
+
+export type TripDetailData = CreatorExpedition & {
+  id?: string;
+  creatorId?: string;
+  slug?: string;
+  destination?: string;
+  startDate?: string | Date;
+  endDate?: string | Date;
+  description?: string;
+  pricePerSlotInr?: number;
+  totalSlots?: number;
+  slotsLeft?: number;
+  bookingDeadline?: string | Date | null;
+  difficulty?: string | null;
+  fitnessLevel?: string | null;
+  inclusions?: string[];
+  exclusions?: string[];
+  safetyNotes?: string | null;
+  termsText?: string | null;
+  status?: "DRAFT" | "PENDING_REVIEW" | "PUBLISHED" | "CLOSED" | "REJECTED" | string;
+  reviewNote?: string | null;
+  publishedAt?: string | Date | null;
+  createdAt?: string | Date;
+  updatedAt?: string | Date;
+  costs?: PrismaTripCost[];
+  media?: PrismaTripMedia[];
+  itineraries?: PrismaItinerary[];
+  _count?: { events?: number };
+};
+
+function resolveImageUrl(src: string | undefined, assetBase: string): string {
+  if (!src) return "";
+  if (/^https?:\/\//i.test(src) || src.startsWith("data:")) return src;
+  return `${assetBase}${src}`;
+}
+
+function formatDate(val: string | Date | null | undefined): string {
+  if (!val) return "";
+  const d = typeof val === "string" ? new Date(val) : val;
+  if (Number.isNaN(d.getTime())) return String(val);
+  return d.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function statusBadgeStyle(status?: string): string {
+  switch (status) {
+    case "PUBLISHED":
+      return "bg-emerald-500/20 text-emerald-300";
+    case "PENDING_REVIEW":
+      return "bg-amber-500/20 text-amber-300";
+    case "REJECTED":
+      return "bg-red-500/20 text-red-300";
+    case "CLOSED":
+      return "bg-zinc-500/25 text-zinc-300";
+    default:
+      return "bg-white/15 text-white/80";
+  }
+}
+
 export default function TripDetailSection({
   trip,
   assetBase = DEFAULT_ASSET_BASE,
   tripsHref = "/trips",
 }: {
-  trip: CreatorExpedition;
+  trip: TripDetailData;
   assetBase?: string;
   tripsHref?: string;
 }) {
   const [seats, setSeats] = useState(1);
-  const whatsappUrl = buildWhatsAppBookingUrl(trip);
-  const totalInr = trip.priceInr * seats;
+
+  // Normalize Prisma vs UI fields
+  const destination = trip.destination || trip.region;
+  const pricePerSlot = trip.pricePerSlotInr ?? trip.priceInr;
+  const totalSlots = trip.totalSlots ?? trip.totalSpots;
+  const slotsLeft = trip.slotsLeft ?? trip.spotsLeft;
+  const startLabel = formatDate(trip.startDate) || trip.nextDeparture;
+  const endLabel = formatDate(trip.endDate);
+  const deadlineLabel = formatDate(trip.bookingDeadline);
+  const publishedLabel = formatDate(trip.publishedAt);
+  const updatedLabel = formatDate(trip.updatedAt);
+
+  const heroSrc = resolveImageUrl(
+    trip.media?.[0]?.url || trip.image,
+    assetBase
+  );
+  const gallery = (trip.media ?? [])
+    .map((m) => resolveImageUrl(m.url, assetBase))
+    .filter((u) => u && u !== heroSrc);
+
+  // Prefer Prisma `itineraries[0].days` (with nested stops), fall back to `trip.itinerary`
+  const richDays: PrismaItineraryDay[] =
+    trip.itineraries?.[0]?.days && trip.itineraries[0].days.length > 0
+      ? trip.itineraries[0].days
+      : (trip.itinerary ?? []).map((step) => ({
+          dayNumber: step.day,
+          title: step.title,
+          notes: step.detail,
+          stops: [],
+        }));
+
+  const baseWhatsappUrl = buildWhatsAppBookingUrl(trip);
+  const whatsappUrl = baseWhatsappUrl.includes("?")
+    ? `${baseWhatsappUrl}${encodeURIComponent(
+        `\nSeats requested: ${seats} (Total: ₹${(
+          pricePerSlot * seats
+        ).toLocaleString("en-IN")})`
+      )}`
+    : baseWhatsappUrl;
+
+  const totalInr = pricePerSlot * seats;
+  const filledPct =
+    totalSlots > 0
+      ? Math.min(100, Math.max(0, ((totalSlots - slotsLeft) / totalSlots) * 100))
+      : 0;
 
   return (
-    <main className="min-h-screen w-full bg-white dark:bg-[#0b0e14] text-[#0f141c] dark:text-[#eef0f4] font-sans antialiased">
-      {/* Top Bar */}
-      {/* <header className="mx-auto flex max-w-[1300px] items-center justify-between px-4 py-6 sm:px-8">
-        <a
-          href={tripsHref}
-          className="inline-flex items-center gap-2 rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-4 py-2 text-[12.5px] font-medium text-[#0f141c] dark:text-[#eef0f4] hover:bg-[#e7e8eb]"
-        >
-          ← All Expeditions
-        </a>
-
-        <span className="text-[12.5px] font-medium text-[#8b919b]">
-          {trip.region} · {trip.difficulty}
-        </span>
-      </header> */}
-
+    <main className="min-h-screen w-full bg-white dark:bg-[#0b0e14] pt-24 sm:pt-28 text-[#0f141c] dark:text-[#eef0f4] font-sans antialiased">
       <div className="mx-auto max-w-[1300px] px-4 pb-24 sm:px-8">
+        {/* Top Back Link + Meta */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <a
+            href={tripsHref}
+            className="inline-flex h-9 items-center rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-4 text-[12.5px] font-medium hover:bg-[#e7e8eb]"
+          >
+            ← All Expeditions
+          </a>
+          <span className="text-[12.5px] font-medium text-[#8b919b]">
+            {destination}
+            {trip.difficulty ? ` · ${trip.difficulty}` : ""}
+            {trip.fitnessLevel ? ` · ${trip.fitnessLevel}` : ""}
+          </span>
+        </div>
+
+        {/* Review Note Banner (if rejected or flagged by admin) */}
+        {trip.reviewNote && (
+          <div className="mb-4 rounded-[18px] bg-amber-500/10 px-5 py-3.5 text-[13px] text-amber-800 dark:text-amber-300 ring-1 ring-amber-500/20">
+            <span className="font-semibold">Review Note:</span> {trip.reviewNote}
+          </div>
+        )}
+
         {/* Full-Width Rounded Hero Banner */}
         <div className="relative h-[380px] sm:h-[460px] w-full overflow-hidden rounded-[30px] bg-[#1b2236]">
-          <img
-            src={`${assetBase}${trip.image}`}
-            alt={trip.title}
-            className="h-full w-full object-cover"
-          />
+          {heroSrc && (
+            <img
+              src={heroSrc}
+              alt={trip.title}
+              className="h-full w-full object-cover"
+            />
+          )}
           <div
             aria-hidden="true"
             className="absolute inset-0 bg-gradient-to-t from-[#080c1c]/90 via-[#080c1c]/30 to-transparent"
@@ -48,26 +196,61 @@ export default function TripDetailSection({
 
           <div className="absolute bottom-7 left-6 right-6 sm:bottom-10 sm:left-10 sm:right-10 text-white">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-white/15 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] backdrop-blur-md">
-                {trip.category}
-              </span>
+              {trip.status && (
+                <span
+                  className={`rounded-full px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] backdrop-blur-md ${statusBadgeStyle(
+                    trip.status
+                  )}`}
+                >
+                  {trip.status.replace(/_/g, " ")}
+                </span>
+              )}
+              {trip.category && (
+                <span className="rounded-full bg-white/15 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] backdrop-blur-md">
+                  {trip.category}
+                </span>
+              )}
               <span className="rounded-full bg-[#2f6bff] px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em]">
-                {trip.days} Days · Departs {trip.nextDeparture}
+                {trip.days} Days · {startLabel}
+                {endLabel ? ` → ${endLabel}` : ""}
               </span>
+              {trip.difficulty && (
+                <span className="rounded-full bg-white/15 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] backdrop-blur-md">
+                  {trip.difficulty}
+                </span>
+              )}
             </div>
 
             <h1 className="mt-3 max-w-3xl text-[32px] sm:text-[48px] font-medium leading-[1.05] tracking-[-0.045em]">
               {trip.title}
             </h1>
             <p className="mt-2.5 max-w-2xl text-[14.5px] leading-[1.5] text-white/80">
-              {trip.summary}
+              {trip.summary || trip.description}
             </p>
           </div>
         </div>
 
+        {/* Optional Gallery Strip (`TripMedia`) */}
+        {gallery.length > 0 && (
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {gallery.slice(0, 4).map((imgUrl, idx) => (
+              <div
+                key={idx}
+                className="h-32 sm:h-40 overflow-hidden rounded-[20px] bg-[#f3f4f6] dark:bg-[#141922]"
+              >
+                <img
+                  src={imgUrl}
+                  alt={`${trip.title} gallery ${idx + 1}`}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Two-Column Detail & Sticky Booking Widget */}
         <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
-          {/* Left Column: Creator + Itinerary + Inclusions */}
+          {/* Left Column */}
           <div className="space-y-6 lg:col-span-8">
             {/* Creator Card */}
             <div className="flex flex-col justify-between gap-4 rounded-[28px] bg-[#f3f4f6] dark:bg-[#141922] p-6 sm:flex-row sm:items-center">
@@ -93,7 +276,7 @@ export default function TripDetailSection({
                 </div>
               </div>
 
-              <div className="flex shrink-0 gap-4 border-t border-[#e7e8eb] pt-3 sm:border-t-0 sm:pt-0 text-right">
+              <div className="flex shrink-0 gap-4 border-t border-[#e7e8eb] dark:border-[#1f2633] pt-3 sm:border-t-0 sm:pt-0 text-right">
                 <div>
                   <div className="text-[16px] font-semibold">
                     {trip.creator.tripsLed}
@@ -109,7 +292,77 @@ export default function TripDetailSection({
               </div>
             </div>
 
-            {/* Day-by-Day Route */}
+            {/* Key Trip Specs Grid (all Prisma `Trip` scalars) */}
+            <section className="rounded-[28px] bg-[#f3f4f6] dark:bg-[#141922] p-6 sm:p-8 space-y-4">
+              <span className="inline-flex h-[30px] items-center rounded-full bg-white dark:bg-[#171c26] px-3.5 text-[10px] font-semibold uppercase tracking-[0.08em]">
+                About This Expedition
+              </span>
+
+              {trip.description && (
+                <p className="text-[14.5px] leading-[1.65] text-[#0f141c]/85 dark:text-[#eef0f4]/85 whitespace-pre-line">
+                  {trip.description}
+                </p>
+              )}
+
+              <div className="grid grid-cols-2 gap-3 pt-2 sm:grid-cols-3">
+                <div className="rounded-[18px] bg-white dark:bg-[#0b0e14] p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8b919b]">
+                    Destination
+                  </div>
+                  <div className="mt-1 text-[14px] font-medium">
+                    {destination}
+                  </div>
+                </div>
+
+                <div className="rounded-[18px] bg-white dark:bg-[#0b0e14] p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8b919b]">
+                    Dates
+                  </div>
+                  <div className="mt-1 text-[14px] font-medium">
+                    {startLabel}
+                    {endLabel ? ` – ${endLabel}` : ""}
+                  </div>
+                </div>
+
+                <div className="rounded-[18px] bg-white dark:bg-[#0b0e14] p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8b919b]">
+                    Difficulty
+                  </div>
+                  <div className="mt-1 text-[14px] font-medium">
+                    {trip.difficulty || "Not specified"}
+                  </div>
+                </div>
+
+                <div className="rounded-[18px] bg-white dark:bg-[#0b0e14] p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8b919b]">
+                    Fitness Level
+                  </div>
+                  <div className="mt-1 text-[14px] font-medium">
+                    {trip.fitnessLevel || "Not specified"}
+                  </div>
+                </div>
+
+                <div className="rounded-[18px] bg-white dark:bg-[#0b0e14] p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8b919b]">
+                    Booking Deadline
+                  </div>
+                  <div className="mt-1 text-[14px] font-medium">
+                    {deadlineLabel || "Open until full"}
+                  </div>
+                </div>
+
+                <div className="rounded-[18px] bg-white dark:bg-[#0b0e14] p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8b919b]">
+                    Slots
+                  </div>
+                  <div className="mt-1 text-[14px] font-medium">
+                    {slotsLeft} left of {totalSlots}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Day-by-Day Route (`Itinerary` -> `ItineraryDay` -> `Stop`) */}
             <section className="rounded-[28px] bg-[#f3f4f6] dark:bg-[#141922] p-6 sm:p-8">
               <span className="inline-flex h-[30px] items-center rounded-full bg-white dark:bg-[#171c26] px-3.5 text-[10px] font-semibold uppercase tracking-[0.08em]">
                 Expedition Route
@@ -122,37 +375,66 @@ export default function TripDetailSection({
               </h2>
 
               <div className="mt-5 space-y-3">
-                {trip.itinerary.map((step) => (
+                {richDays.map((day) => (
                   <div
-                    key={step.day}
-                    className="flex gap-4 rounded-[20px] bg-white dark:bg-[#0b0e14] p-4"
+                    key={day.dayNumber}
+                    className="rounded-[20px] bg-white dark:bg-[#0b0e14] p-5 space-y-3"
                   >
-                    <span className="flex h-8 w-16 shrink-0 items-center justify-center rounded-full bg-[#0f141c] text-[11px] font-semibold uppercase text-white">
-                      Day {step.day}
-                    </span>
-                    <div>
-                      <h3 className="text-[15.5px] font-semibold tracking-[-0.02em]">
-                        {step.title}
-                      </h3>
-                      <p className="mt-1 text-[13px] text-[#8b919b]">
-                        {step.detail}
-                      </p>
+                    <div className="flex gap-4">
+                      <span className="flex h-8 w-16 shrink-0 items-center justify-center rounded-full bg-[#0f141c] text-[11px] font-semibold uppercase text-white">
+                        Day {day.dayNumber}
+                      </span>
+                      <div>
+                        <h3 className="text-[15.5px] font-semibold tracking-[-0.02em]">
+                          {day.title}
+                        </h3>
+                        {day.notes && (
+                          <p className="mt-1 text-[13px] text-[#8b919b]">
+                            {day.notes}
+                          </p>
+                        )}
+                      </div>
                     </div>
+
+                    {day.stops && day.stops.length > 0 && (
+                      <div className="ml-0 sm:ml-20 space-y-2 border-t border-[#e7e8eb] dark:border-[#1f2633] pt-3">
+                        {day.stops.map((stop, sIdx) => (
+                          <div
+                            key={stop.id ?? sIdx}
+                            className="flex flex-wrap items-baseline justify-between gap-2 text-[13px]"
+                          >
+                            <div>
+                              <span className="font-medium">{stop.name}</span>
+                              {stop.notes && (
+                                <span className="ml-2 text-[#8b919b]">
+                                  — {stop.notes}
+                                </span>
+                              )}
+                            </div>
+                            {stop.startTime && (
+                              <span className="rounded-full bg-[#f3f4f6] dark:bg-[#141922] px-2.5 py-0.5 text-[11px] font-medium text-[#8b919b]">
+                                {stop.startTime}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
             </section>
 
-            {/* Inclusions & Exclusions */}
+            {/* Inclusions & Exclusions (`Trip.inclusions` / `Trip.exclusions`) */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="rounded-[26px] bg-[#f3f4f6] dark:bg-[#141922] p-6">
                 <h3 className="text-[15px] font-semibold text-emerald-700 dark:text-emerald-400">
                   What&apos;s Included
                 </h3>
                 <ul className="mt-3 space-y-2 text-[13.5px] text-[#0f141c]/85 dark:text-[#eef0f4]/85">
-                  {trip.inclusions.map((inc, i) => (
+                  {(trip.inclusions ?? []).map((inc, i) => (
                     <li key={i} className="flex items-start gap-2">
-                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                       <span>{inc}</span>
                     </li>
                   ))}
@@ -164,58 +446,127 @@ export default function TripDetailSection({
                   Not Included
                 </h3>
                 <ul className="mt-3 space-y-2 text-[13.5px] text-[#8b919b]">
-                  {/* {trip.exclusions.map((exc, i) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#8b919b]" />
-                      <span>{exc}</span>
-                    </li>
-                  ))} */}
-
                   {(trip.exclusions ?? []).map((exc, i) => (
                     <li key={i} className="flex items-start gap-2">
-                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#8b919b]" />
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#8b919b]" />
                       <span>{exc}</span>
                     </li>
                   ))}
-
                 </ul>
               </div>
             </div>
+
+            {/* Detailed Cost Breakdown (`TripCost`) */}
+            {trip.costs && trip.costs.length > 0 && (
+              <section className="rounded-[28px] bg-[#f3f4f6] dark:bg-[#141922] p-6 sm:p-8">
+                <h3 className="text-[18px] font-semibold tracking-[-0.02em]">
+                  Cost Breakdown
+                </h3>
+                <div className="mt-4 divide-y divide-[#e7e8eb] dark:divide-[#1f2633]">
+                  {trip.costs.map((c, idx) => (
+                    <div
+                      key={c.id ?? idx}
+                      className="flex items-center justify-between gap-4 py-3 text-[13.5px]"
+                    >
+                      <div>
+                        <span className="font-medium">{c.label}</span>
+                        {c.category && (
+                          <span className="ml-2 rounded-full bg-white dark:bg-[#0b0e14] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#8b919b]">
+                            {c.category}
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={
+                          c.included
+                            ? "font-semibold text-emerald-600 dark:text-emerald-400"
+                            : "font-medium text-[#8b919b]"
+                        }
+                      >
+                        {c.included
+                          ? "Included"
+                          : c.amountInr > 0
+                          ? `₹${c.amountInr.toLocaleString("en-IN")}`
+                          : "Excluded"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Safety Notes & Cancellation Terms (`safetyNotes` / `termsText`) */}
+            {(trip.safetyNotes || trip.termsText) && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {trip.safetyNotes && (
+                  <div className="rounded-[26px] bg-[#f3f4f6] dark:bg-[#141922] p-6">
+                    <h3 className="text-[15px] font-semibold">Safety Notes</h3>
+                    <p className="mt-2.5 text-[13.5px] leading-[1.6] text-[#8b919b] whitespace-pre-line">
+                      {trip.safetyNotes}
+                    </p>
+                  </div>
+                )}
+                {trip.termsText && (
+                  <div className="rounded-[26px] bg-[#f3f4f6] dark:bg-[#141922] p-6">
+                    <h3 className="text-[15px] font-semibold">
+                      Booking &amp; Cancellation Terms
+                    </h3>
+                    <p className="mt-2.5 text-[13.5px] leading-[1.6] text-[#8b919b] whitespace-pre-line">
+                      {trip.termsText}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Subtle Metadata Footer (`slug`, `publishedAt`, `updatedAt`, `events`) */}
+            {(trip.slug || publishedLabel || updatedLabel || trip._count?.events !== undefined) && (
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-2 text-[11.5px] text-[#8b919b]">
+                {trip.slug && <span>Ref: {trip.slug}</span>}
+                {publishedLabel && <span>Published: {publishedLabel}</span>}
+                {updatedLabel && <span>Updated: {updatedLabel}</span>}
+                {trip._count?.events !== undefined && (
+                  <span>Activity events: {trip._count.events}</span>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Right Column: Sticky Direct WhatsApp Booking Card */}
           <aside className="lg:col-span-4">
-            <div className="sticky top-6 rounded-[30px] bg-[#0e1422] p-7 text-white shadow-[0_30px_60px_-28px_rgba(15,20,40,0.45)]">
+            <div className="sticky top-24 rounded-[30px] bg-[#0e1422] p-7 text-white shadow-[0_30px_60px_-28px_rgba(15,20,40,0.45)]">
               <div className="flex items-center justify-between">
                 <span className="rounded-full bg-white/12 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.08em]">
                   Live Slot Tracker
                 </span>
                 <span className="text-[12.5px] font-semibold text-[#b9c8ff]">
-                  {trip.spotsLeft} of {trip.totalSpots} left
+                  {slotsLeft} of {totalSlots} left
                 </span>
               </div>
 
-              {/* Seat Progress Bar */}
               <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/15">
                 <div
                   className="h-full rounded-full bg-[#2f6bff]"
-                  style={{
-                    width: `${((trip.totalSpots - trip.spotsLeft) / trip.totalSpots) * 100
-                      }%`,
-                  }}
+                  style={{ width: `${filledPct}%` }}
                 />
               </div>
 
               <div className="mt-6">
                 <div className="text-[34px] font-semibold tracking-[-0.04em]">
-                  ₹{trip.priceInr.toLocaleString("en-IN")}
+                  ₹{pricePerSlot.toLocaleString("en-IN")}
                   <span className="ml-1.5 text-[13px] font-normal text-white/65">
                     / person
                   </span>
                 </div>
                 <p className="mt-1 text-[12px] text-white/65">
-                  Next batch: {trip.nextDeparture} · 0% Romingooo commission
+                  Departs {startLabel}
+                  {endLabel ? ` – ${endLabel}` : ""} · 0% Romingooo commission
                 </p>
+                {deadlineLabel && (
+                  <p className="mt-1 text-[12px] text-[#b9c8ff]">
+                    Book before {deadlineLabel}
+                  </p>
+                )}
               </div>
 
               {/* Seat Selector */}
@@ -235,7 +586,7 @@ export default function TripDetailSection({
                   <button
                     type="button"
                     onClick={() =>
-                      setSeats((s) => Math.min(trip.spotsLeft, s + 1))
+                      setSeats((s) => Math.min(Math.max(1, slotsLeft), s + 1))
                     }
                     className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-[15px] font-semibold hover:bg-white hover:text-[#0f141c]"
                   >
@@ -251,7 +602,6 @@ export default function TripDetailSection({
                 </span>
               </div>
 
-              {/* Direct WhatsApp CTA */}
               <a
                 href={whatsappUrl}
                 target="_blank"

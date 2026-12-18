@@ -1,7 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { CREATOR_EXPEDITIONS, DEFAULT_ASSET_BASE } from "./data";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { apiRequest } from "@/lib/api/client";
+import { LANDING_CSS } from "../landing/styles";
+import { TripSheet } from "../landing/TripSheet";
+import { useReducedMotion } from "../landing/hook";
+import type { FeaturedTrip, SheetRect } from "../landing/types";
+import { DEFAULT_ASSET_BASE } from "./data";
+// Static data commented out in favor of live DB trips:
+// import { CREATOR_EXPEDITIONS } from "./data";
 import { TripCatalogCard } from "./TripCatalogCard";
 import type { CreatorExpedition, ExpeditionCategory } from "./types";
 
@@ -13,12 +20,115 @@ const CATEGORIES: ExpeditionCategory[] = [
   "Heritage",
 ];
 
+interface RawPublicTrip {
+  id: string;
+  slug: string;
+  title: string;
+  destination: string;
+  description?: string;
+  startDate: string;
+  endDate: string;
+  pricePerSlotInr: number;
+  totalSlots: number;
+  slotsLeft: number;
+  difficulty?: string | null;
+  inclusions?: string[];
+  exclusions?: string[];
+  media?: { url: string }[];
+  creator?: {
+    handle?: string;
+    bio?: string | null;
+    whatsappNumber?: string | null;
+    followers?: number | null;
+    user?: { name?: string | null };
+  };
+  itineraries?: {
+    days?: { dayNumber: number; title: string; notes?: string | null }[];
+  }[];
+}
+
+function mapRawTripToExpedition(raw: RawPublicTrip): CreatorExpedition {
+  const start = raw.startDate ? new Date(raw.startDate) : null;
+  const end = raw.endDate ? new Date(raw.endDate) : null;
+  const days =
+    start && end
+      ? Math.max(1, Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1)
+      : 4;
+
+  const regionLower = (raw.destination ?? "").toLowerCase();
+  const inferredCategory: ExpeditionCategory = regionLower.includes("goa") ||
+    regionLower.includes("gokarna") ||
+    regionLower.includes("coast")
+    ? "Coastal"
+    : regionLower.includes("meghalaya") || regionLower.includes("assam") || regionLower.includes("sikkim")
+    ? "Northeast"
+    : regionLower.includes("udaipur") || regionLower.includes("jaipur") || regionLower.includes("rajasthan")
+    ? "Heritage"
+    : "Himalayas";
+
+  return {
+    id: raw.id,
+    slug: raw.slug,
+    title: raw.title,
+    region: raw.destination,
+    category: inferredCategory,
+    difficulty: (raw.difficulty as CreatorExpedition["difficulty"]) || "Moderate",
+    nextDeparture: start
+      ? start.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+      : "Upcoming",
+    days,
+    priceInr: Number(raw.pricePerSlotInr ?? 0),
+    spotsLeft: Number(raw.slotsLeft ?? raw.totalSlots ?? 0),
+    totalSpots: Number(raw.totalSlots ?? 12),
+    summary:
+      raw.description?.slice(0, 140) ||
+      "Verified creator-led small-group expedition with direct WhatsApp booking.",
+    image: raw.media?.[0]?.url || "",
+    inclusions: raw.inclusions ?? [],
+    exclusions: raw.exclusions ?? [],
+    creator: {
+      name: raw.creator?.user?.name || raw.creator?.handle || "Verified Creator",
+      handle: raw.creator?.handle || "romingooo",
+      bio: raw.creator?.bio || "Verified Romingooo expedition host.",
+      whatsappNumber: raw.creator?.whatsappNumber || "",
+      followers: raw.creator?.followers ? String(raw.creator.followers) : "10K+",
+      tripsLed: 1,
+    },
+    itinerary: (raw.itineraries?.[0]?.days ?? []).map((d) => ({
+      day: d.dayNumber,
+      title: d.title,
+      detail: d.notes || "",
+    })),
+    highlights:
+    (raw.inclusions && raw.inclusions.length > 0
+      ? raw.inclusions
+      : (raw.itineraries?.[0]?.days ?? []).map((d) => d.title)
+    ).slice(0, 4),
+  };
+}
+
+function toFeaturedTrip(trip: CreatorExpedition): FeaturedTrip {
+  const isFullUrl = /^https?:\/\//i.test(trip.image);
+  return {
+    id: trip.id,
+    slug: trip.slug,
+    name: trip.title,
+    price: `₹${trip.priceInr.toLocaleString("en-IN")}`,
+    blurb: trip.summary,
+    start: trip.nextDeparture,
+    days: `${trip.days} Days`,
+    season: trip.category,
+    group: `${trip.spotsLeft}/${trip.totalSpots} slots left`,
+    peak: trip.region,
+    imageKey: isFullUrl ? trip.image : trip.image.replace(/\.webp$/i, ""),
+    plan: (trip.itinerary ?? []).map((step) => step.title),
+  };
+}
+
 export default function TripsMarketplaceSection({
-  expeditions = CREATOR_EXPEDITIONS,
+  expeditions,
   assetBase = DEFAULT_ASSET_BASE,
-  homeHref = "/",
   plannerHref = "/planner",
-  creatorHref = "/creator/apply",
 }: {
   expeditions?: CreatorExpedition[];
   assetBase?: string;
@@ -26,15 +136,60 @@ export default function TripsMarketplaceSection({
   plannerHref?: string;
   creatorHref?: string;
 }) {
+  const reduced = useReducedMotion();
+  const [liveTrips, setLiveTrips] = useState<CreatorExpedition[]>(
+    expeditions ?? []
+    // Static fallback commented out:
+    // expeditions ?? CREATOR_EXPEDITIONS
+  );
+  const [loading, setLoading] = useState(!expeditions);
+  const [error, setError] = useState<string | null>(null);
+
   const [category, setCategory] = useState<ExpeditionCategory>("All");
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<"featured" | "price-asc" | "spots">(
     "featured"
   );
+  const [sheet, setSheet] = useState<null | { i: number; from: SheetRect }>(
+    null
+  );
+  const cardEls = useRef<(HTMLElement | null)[]>([]);
+
+  useEffect(() => {
+    if (expeditions) {
+      setLiveTrips(expeditions);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    apiRequest<RawPublicTrip[] | { items?: RawPublicTrip[] }>("/trips", {
+      method: "GET",
+    })
+      .then((res) => {
+        if (cancelled) return;
+        const list = Array.isArray(res) ? res : res?.items ?? [];
+        setLiveTrips(list.map(mapRawTripToExpedition));
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Failed to load trips.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [expeditions]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = expeditions.filter((exp) => {
+    const list = liveTrips.filter((exp) => {
       const matchesCat = category === "All" || exp.category === category;
       const matchesQuery =
         !q ||
@@ -52,45 +207,25 @@ export default function TripsMarketplaceSection({
       return [...list].sort((a, b) => a.spotsLeft - b.spotsLeft);
     }
     return list;
-  }, [expeditions, category, query, sortBy]);
+  }, [liveTrips, category, query, sortBy]);
+
+  const rectOf = (el: HTMLElement | null | undefined): SheetRect | null => {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { left: r.left, top: r.top, width: r.width, height: r.height };
+  };
+
+  const activeTrip = sheet ? filtered[sheet.i] : null;
+  const activeIsFullUrl = activeTrip
+    ? /^https?:\/\//i.test(activeTrip.image)
+    : false;
 
   return (
-    <main className="min-h-screen w-full bg-white dark:bg-[#0b0e14] text-[#0f141c] dark:text-[#eef0f4] font-sans antialiased">
-      {/* Top Navbar */}
-      <header className="mx-auto flex max-w-[1340px] items-center justify-between px-4 py-6 sm:px-8">
-        <a
-          href={homeHref}
-          className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em] text-[#0f141c] dark:text-[#eef0f4]"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            className="h-[18px] w-[18px]"
-            aria-hidden="true"
-          >
-            <path d="M2 20 9.5 7l3.6 6.2L15.5 9 22 20H2Z" />
-          </svg>
-          Romingooo
-        </a>
-
-        <div className="flex items-center gap-2.5">
-          <a
-            href={plannerHref}
-            className="inline-flex h-[40px] items-center rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-4 text-[12.5px] font-medium text-[#0f141c] dark:text-[#eef0f4] transition-colors hover:bg-[#e7e8eb]"
-          >
-            AI Planner
-          </a>
-          <a
-            href={creatorHref}
-            className="hidden sm:inline-flex h-[40px] items-center rounded-full bg-[#0f141c] dark:bg-[#eef0f4] px-4 text-[12.5px] font-medium text-white dark:text-[#0b0e14] transition-colors hover:bg-[#2f6bff] hover:text-white"
-          >
-            Host a Trip
-          </a>
-        </div>
-      </header>
+    <main className="hj-root min-h-screen w-full bg-white dark:bg-[#0b0e14] pt-24 sm:pt-28 text-[#0f141c] dark:text-[#eef0f4] font-sans antialiased">
+      <style>{LANDING_CSS}</style>
 
       {/* Hero Editorial Header */}
-      <section className="mx-auto max-w-[1340px] px-4 pt-2 pb-10 sm:px-8">
+      <section className="mx-auto max-w-[1340px] px-4 pt-2 pb-6 sm:px-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div>
             <span className="inline-flex h-[34px] items-center rounded-full bg-[#f2f3f5] dark:bg-[#171c26] px-4 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#0f141c] dark:text-[#eef0f4]">
@@ -113,7 +248,6 @@ export default function TripsMarketplaceSection({
 
         {/* Filter & Search Bar */}
         <div className="mt-8 flex flex-col justify-between gap-4 rounded-[26px] bg-[#f3f4f6] dark:bg-[#141922] p-3 lg:flex-row lg:items-center">
-          {/* Category Pills */}
           <div className="flex flex-wrap gap-1.5">
             {CATEGORIES.map((cat) => (
               <button
@@ -131,7 +265,6 @@ export default function TripsMarketplaceSection({
             ))}
           </div>
 
-          {/* Search + Sort */}
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             <input
               type="search"
@@ -159,7 +292,15 @@ export default function TripsMarketplaceSection({
 
       {/* Catalog Grid */}
       <section className="mx-auto max-w-[1340px] px-4 pb-24 sm:px-8">
-        {filtered.length === 0 ? (
+        {loading ? (
+          <div className="rounded-[30px] bg-[#f3f4f6] dark:bg-[#141922] p-14 text-center text-[14px] text-[#8b919b]">
+            Loading live expeditions...
+          </div>
+        ) : error ? (
+          <div className="rounded-[30px] bg-red-500/10 p-8 text-center text-[14px] font-medium text-red-600 dark:text-red-400">
+            {error}
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="rounded-[30px] bg-[#f3f4f6] dark:bg-[#141922] p-14 text-center">
             <h2 className="text-[22px] font-semibold tracking-[-0.03em]">
               No matching expeditions found
@@ -189,16 +330,35 @@ export default function TripsMarketplaceSection({
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((trip) => (
+            {filtered.map((trip, i) => (
               <TripCatalogCard
                 key={trip.id}
                 trip={trip}
                 assetBase={assetBase}
+                hidden={sheet?.i === i}
+                onOpen={(el) => {
+                  cardEls.current[i] = el;
+                  const r = rectOf(el);
+                  if (r) setSheet({ i, from: r });
+                }}
               />
             ))}
           </div>
         )}
       </section>
+
+      {sheet && activeTrip && (
+        <TripSheet
+          tour={toFeaturedTrip(activeTrip)}
+          index={sheet.i}
+          total={filtered.length}
+          from={sheet.from}
+          base={activeIsFullUrl ? "" : assetBase}
+          reduced={reduced}
+          getRect={() => rectOf(cardEls.current[sheet.i] ?? null)}
+          onClosed={() => setSheet(null)}
+        />
+      )}
     </main>
   );
 }
