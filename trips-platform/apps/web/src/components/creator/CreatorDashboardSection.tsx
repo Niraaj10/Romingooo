@@ -347,8 +347,15 @@ export default function CreatorDashboardSection({
                         </p>
                       </div>
 
-                      {/* Public Link + Quick Seat Counter Adjuster */}
+                      {/* Update + Public Link + Quick Seat Counter Adjuster */}
                       <div className="flex flex-wrap items-center gap-2">
+                        <a
+                          href={`/creator/trips/${batch.id}/edit`}
+                          className="inline-flex h-9 items-center rounded-full bg-[#0f141c] dark:bg-[#eef0f4] px-3.5 text-[12px] font-medium text-white dark:text-[#0b0e14] hover:bg-[#2f6bff] hover:text-white transition-colors"
+                        >
+                          Update
+                        </a>
+
                         <button
                           type="button"
                           disabled={
@@ -410,6 +417,7 @@ export default function CreatorDashboardSection({
               })}
             </div>
           )}
+
         </section>
       </div>
 
