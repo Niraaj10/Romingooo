@@ -9,6 +9,7 @@ import {
 import { useAuthStore } from "@/store/useAuthStore";
 import type { HostedBatch, NewExpeditionPayload } from "./types";
 import { PublishExpeditionModal } from "./PublishExpeditionModel";
+import { RipplePulseLoader } from "../ui/ripple-pulse-loader";
 
 export default function CreatorDashboardSection({
   tripsHref = "/trips",
@@ -137,7 +138,8 @@ export default function CreatorDashboardSection({
   if (!hasHydrated || loading) {
     return (
       <main className="flex min-h-screen w-full items-center justify-center bg-white dark:bg-[#0b0e14] pt-24 text-[14px] text-[#8b919b]">
-        Loading Creator Studio...
+        {/* Loading Creator Studio... */}
+        <RipplePulseLoader />
       </main>
     );
   }
