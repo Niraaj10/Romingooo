@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api/client";
 import { LANDING_CSS } from "../landing/styles";
+import { RipplePulseLoader } from "../ui/ripple-pulse-loader";
 
 interface TripMediaItem {
   id: string;
@@ -258,7 +259,8 @@ export default function TripEditSection({
 
         {loading ? (
           <div className="mt-8 rounded-[30px] bg-[#f3f4f6] dark:bg-[#141922] p-14 text-center text-[14px] text-[#8b919b]">
-            Loading trip details...
+            {/* Loading trip details... */}
+            <RipplePulseLoader />
           </div>
         ) : (
           <>

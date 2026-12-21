@@ -11,6 +11,7 @@ import { DEFAULT_ASSET_BASE } from "./data";
 // import { CREATOR_EXPEDITIONS } from "./data";
 import { TripCatalogCard } from "./TripCatalogCard";
 import type { CreatorExpedition, ExpeditionCategory } from "./types";
+import { RipplePulseLoader } from "../ui/ripple-pulse-loader";
 
 const CATEGORIES: ExpeditionCategory[] = [
   "All",
@@ -337,7 +338,8 @@ export default function TripsMarketplaceSection({
       <section className="mx-auto max-w-[1340px] px-4 pb-24 sm:px-8">
         {loading ? (
           <div className="rounded-[30px] bg-[#f3f4f6] dark:bg-[#141922] p-14 text-center text-[14px] text-[#8b919b]">
-            Loading live expeditions...
+            {/* Loading live expeditions... */}
+            <RipplePulseLoader />
           </div>
         ) : error ? (
           <div className="rounded-[30px] bg-red-500/10 p-8 text-center text-[14px] font-medium text-red-600 dark:text-red-400">
