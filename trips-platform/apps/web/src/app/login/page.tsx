@@ -9,6 +9,7 @@ import {
 } from "@/components/auth";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useEffect } from "react";
+import { RipplePulseLoader } from "@/components/ui/ripple-pulse-loader";
 
 
 export default function LoginRoutePage() {
@@ -31,7 +32,8 @@ export default function LoginRoutePage() {
   if (!hasHydrated || user) {
     return (
       <main className="flex min-h-[100svh] w-full items-center justify-center bg-white dark:bg-[#0b0e14] text-[14px] text-[#8b919b]">
-        Redirecting...
+        {/* Redirecting... */}
+        <RipplePulseLoader />
       </main>
     );
   }
