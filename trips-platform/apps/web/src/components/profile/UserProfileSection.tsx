@@ -12,6 +12,7 @@ import type {
   UserProfile,
   UserSavedItinerary,
 } from "./types";
+import { RipplePulseLoader } from "../ui/ripple-pulse-loader";
 
 export default function UserProfileSection({
   bookedTrips = [],
@@ -81,13 +82,14 @@ export default function UserProfileSection({
   if (!hasHydrated || !uiUser) {
     return (
       <main className="flex min-h-screen w-full items-center justify-center bg-white dark:bg-[#0b0e14] text-[14px] text-[#8b919b]">
-        Loading your profile...
+        {/* Loading your profile... */}
+        <RipplePulseLoader />
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen w-full bg-white dark:bg-[#0b0e14] text-[#0f141c] dark:text-[#eef0f4] font-sans antialiased">
+    <main className="min-h-screen w-full bg-white dark:bg-[#0b0e14] pt-24 sm:pt-28 text-[#0f141c] dark:text-[#eef0f4] font-sans antialiased">
       {/* Top Bar */}
       {/* <header className="mx-auto flex max-w-[1220px] items-center justify-between px-4 py-6 sm:px-8">
         <a
