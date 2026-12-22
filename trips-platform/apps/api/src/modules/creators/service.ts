@@ -103,4 +103,42 @@ export const creatorsService = {
       handleServiceError(error, "creatorsService.getMine");
     }
   },
+
+  /**
+   * List all the APPROVED creators
+   */
+  async listPublic() {
+    const rows = await prisma.creatorProfile.findMany({
+      where: { status: "APPROVED" },
+      select: {
+        id: true,
+        handle: true,
+        bio: true,
+        followers: true,
+        user: {
+          select: { name: true },
+        },
+        _count: {
+          select: {
+            trips: {
+              where: { status: { in: ["PUBLISHED", "SOLD_OUT"] } },
+            },
+          },
+        },
+      },
+      orderBy: { followers: "desc" },
+    });
+  
+    return {
+      items: rows.map((c) => ({
+        id: c.id,
+        handle: c.handle,
+        name: c.user?.name || c.handle,
+        bio: c.bio || "Verified Romingooo expedition host.",
+        followers: c.followers ?? 0,
+        tripsCount: c._count.trips,
+      })),
+    };
+  }
+  
 };

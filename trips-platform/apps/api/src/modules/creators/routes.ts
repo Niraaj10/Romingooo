@@ -29,3 +29,8 @@ creatorsRouter.get("/creators/me", requireAuth, async (req, res) => {
   const result = await creatorsService.getMine(req.user!.id);
   res.json(result);
 });
+
+creatorsRouter.get("/creators", requireAuth, async (req, res) => {
+  const result = await creatorsService.listPublic();
+  res.json(result);
+});
