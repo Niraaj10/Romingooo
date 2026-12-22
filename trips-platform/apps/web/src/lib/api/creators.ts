@@ -13,6 +13,14 @@ export interface CreatorProfileRecord {
   createdAt: string;
 }
 
+export interface PublicCreator {
+  id: string;
+  handle: string;
+  name: string;
+  bio: string;
+  followers: number;
+  tripsCount: number;
+}
 
 interface RawTrip {
   id: string;
@@ -228,4 +236,14 @@ export const creatorsApi = {
       { method: "DELETE" }
     );
   },
+
+  
+  async listPublic(): Promise<PublicCreator[]> {
+    const res = await apiRequest<{ items?: PublicCreator[] } | PublicCreator[]>(
+      "/creators",
+      { method: "GET" }
+    );
+    return Array.isArray(res) ? res : res?.items ?? [];
+  },
+  
 };
