@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { creatorsApi, type PublicCreator } from "@/lib/api/creators";
 import { LANDING_CSS } from "../landing/styles";
+import { RipplePulseLoader } from "../ui/ripple-pulse-loader";
 
 function formatFollowers(count: number): string {
     if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
@@ -83,8 +84,9 @@ export default function CreatorsDirectorySection() {
 
             <section className="mx-auto max-w-[1340px] px-4 sm:px-8">
                 {loading ? (
-                    <div className="rounded-[30px] bg-[#f3f4f6] dark:bg-[#141922] p-14 text-center text-[14px] text-[#8b919b]">
-                        Loading verified creators...
+                    <div className="flex justify-center items-center pt-28">
+                        {/* Loading verified creators... */}
+                        <RipplePulseLoader />
                     </div>
                 ) : error ? (
                     <div className="rounded-[30px] bg-red-500/10 p-8 text-center text-[14px] font-medium text-red-600 dark:text-red-400">
