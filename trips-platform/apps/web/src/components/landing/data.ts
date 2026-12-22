@@ -108,13 +108,22 @@ export const FEATURED_TRIPS: FeaturedTrip[] = [
   },
 ];
 
-export const LINKS: NavLinkItem[] = [
+// export const LINKS: NavLinkItem[] = [
+//   { id: "home", label: "Home" },
+//   { id: "about", label: "Platform" },
+//   { id: "tours", label: "Trips", badge: "Live" },
+//   { id: "experiences", label: "AI Planner" },
+//   { id: "contact", label: "Creators" },
+// ];
+export const LINKS = [
   { id: "home", label: "Home" },
+  { id: "trips", label: "Trips" },
+  { id: "planner", label: "AI Planner", badge: "LIVE" },
+  { id: "creators", label: "Creators" },
+  // { id: "guides", label: "Guides" },
   { id: "about", label: "Platform" },
-  { id: "tours", label: "Trips", badge: "Live" },
-  { id: "experiences", label: "AI Planner" },
-  { id: "contact", label: "Creators" },
 ];
+
 
 export const PHRASES: string[] = [
   "Without Limits.",

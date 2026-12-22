@@ -5,6 +5,22 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/useAuthStore";
 import { LINKS } from "./data";
 import { springStep } from "./physics";
+import { LANDING_CSS } from "./styles";
+
+const ROUTE_MAP: Record<string, string> = {
+  home: "/",
+  trips: "/trips",
+  planner: "/planner",
+  creator: "/creator",
+  creators: "/creator",
+  guides: "/guides",
+  login: "/login",
+  profile: "/profile",
+};
+
+function hrefForLink(id: string): string {
+  return ROUTE_MAP[id] ?? `/#${id}`;
+}
 
 export function Navbar({
   brand = "Romingooo",
@@ -13,7 +29,6 @@ export function Navbar({
   reduced: reducedProp,
   loginHref = "/login",
   profileHref = "/profile",
-  onGo,
 }: {
   brand?: string;
   active?: string;
@@ -21,14 +36,11 @@ export function Navbar({
   reduced?: boolean;
   loginHref?: string;
   profileHref?: string;
-  onGo?: (id: string) => void;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
-
-  const isHome = pathname === "/";
 
   const row = useRef<HTMLDivElement | null>(null);
   const ink = useRef<HTMLDivElement | null>(null);
@@ -48,7 +60,6 @@ export function Navbar({
     init: false,
   });
 
-  // Automatically track scroll compactness & reduced motion on subpages
   useEffect(() => {
     if (compactProp !== undefined) return;
     const onScroll = () => setScrolled(window.scrollY > 40);
@@ -69,16 +80,17 @@ export function Navbar({
   const compact = compactProp ?? scrolled;
   const reduced = reducedProp ?? prefersReduced;
 
-  // Auto-detect active pill on subpages if parent didn't pass `active`
-  const inferredActive = isHome
-    ? activeProp ?? ""
+  const inferredActive = pathname === "/"
+    ? "home"
     : pathname.startsWith("/trips")
     ? "trips"
     : pathname.startsWith("/planner")
     ? "planner"
     : pathname.startsWith("/creator")
     ? "creator"
-    : activeProp ?? "";
+    : pathname.startsWith("/guides")
+    ? "guides"
+    : "";
 
   const active = activeProp ?? inferredActive;
   const target = hover || (compact ? active : "");
@@ -94,31 +106,11 @@ export function Navbar({
     .join("")
     .slice(0, 2)
     .toUpperCase();
-  const accountHref =
-    user?.role === "CREATOR" ? "/creator/dashboard" : profileHref;
+  const accountHref = user?.role === "CREATOR" ? "/creator" : profileHref;
 
   const handleNav = (id: string) => {
     setOpen(false);
-    if (onGo) {
-      onGo(id);
-      return;
-    }
-    if (id === "home") {
-      if (isHome) {
-        window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
-      } else {
-        router.push("/");
-      }
-      return;
-    }
-    if (isHome) {
-      const targetEl = document.getElementById(id);
-      if (targetEl) {
-        targetEl.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
-        return;
-      }
-    }
-    router.push(`/#${id}`);
+    router.push(hrefForLink(id));
   };
 
   useEffect(() => {
@@ -193,7 +185,7 @@ export function Navbar({
     LINKS.map((l) => (
       <a
         key={l.id}
-        href={isHome ? "#" + l.id : "/#" + l.id}
+        href={hrefForLink(l.id)}
         data-id={copy ? undefined : l.id}
         className="hj-link"
         tabIndex={copy ? -1 : undefined}
@@ -212,7 +204,8 @@ export function Navbar({
     ));
 
   return (
-    <div className="hj-navwrap">
+    <div className="hj-root hj-navwrap">
+      <style>{LANDING_CSS}</style>
       <nav
         className="hj-nav"
         data-compact={compact ? "" : undefined}
@@ -220,7 +213,7 @@ export function Navbar({
       >
         <a
           className="hj-brand"
-          href={isHome ? "#home" : "/"}
+          href="/"
           onClick={(e) => {
             e.preventDefault();
             handleNav("home");
@@ -304,7 +297,7 @@ export function Navbar({
           {LINKS.map((l) => (
             <a
               key={l.id}
-              href={isHome ? "#" + l.id : "/#" + l.id}
+              href={hrefForLink(l.id)}
               tabIndex={open ? 0 : -1}
               aria-current={active === l.id ? "true" : undefined}
               onClick={(e) => {
