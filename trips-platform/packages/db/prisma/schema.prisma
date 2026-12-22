@@ -1,0 +1,315 @@
+// Release 1 data model. Release 2 adds reservations, bookings, payments and trip groups.
+//
+// Rust-free Prisma: engineType = "client" uses a driver adapter (@prisma/adapter-pg),
+// so no query-engine binary is downloaded at install time.
+//
+// PostGIS: Prisma has no geometry type, so lat/lng are plain floats for now. Add a
+// geography column and spatial index in a raw SQL migration when you need
+// "places near here" queries (CREATE EXTENSION IF NOT EXISTS postgis).
+
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  TRAVELLER
+  CREATOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum CreatorStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum TripStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  SOLD_OUT
+  CLOSED
+}
+
+enum ItinerarySource {
+  AI
+  CREATOR
+  CUSTOM
+}
+
+enum PlannerStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+}
+
+enum GuideVisibility {
+  PRIVATE
+  LINK
+}
+
+enum TripEventType {
+  VIEW
+  WHATSAPP_CLICK
+}
+
+enum EmailTokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+enum MediaKind {
+  COVER
+  GALLERY
+}
+
+model User {
+  id              String           @id @default(cuid())
+  email           String           @unique
+  name            String?
+  role            Role             @default(TRAVELLER)
+  status          UserStatus       @default(ACTIVE)
+  passwordHash    String?
+  emailVerified   Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  creatorProfile  CreatorProfile?
+  refreshTokens   RefreshToken[]
+  emailTokens     EmailToken[]
+  plannerRequests PlannerRequest[]
+  itineraries     Itinerary[]
+  guides          Guide[]
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model EmailToken {
+  id        String         @id @default(cuid())
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      EmailTokenType
+  tokenHash String         @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime       @default(now())
+
+  @@index([userId, type])
+}
+
+model CreatorProfile {
+  id             String        @id @default(cuid())
+  userId         String        @unique
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  handle         String        @unique
+  bio            String?
+  socialLinks    Json?
+  whatsappNumber String
+  followers      Int?
+  status         CreatorStatus @default(PENDING)
+  reviewNote     String?
+  reviewedAt     DateTime?
+  createdAt      DateTime      @default(now())
+  trips          Trip[]
+}
+
+model Trip {
+  id              String         @id @default(cuid())
+  creatorId       String
+  creator         CreatorProfile @relation(fields: [creatorId], references: [id])
+  slug            String         @unique
+  title           String
+  destination     String
+  startDate       DateTime
+  endDate         DateTime
+  description     String         @default("")
+  pricePerSlotInr Int
+  totalSlots      Int
+  slotsLeft       Int
+  bookingDeadline DateTime?
+  difficulty      String?
+  fitnessLevel    String?
+  inclusions      String[]       @default([])
+  exclusions      String[]       @default([])
+  safetyNotes     String?
+  termsText       String?
+  status          TripStatus     @default(DRAFT)
+  reviewNote      String?
+  publishedAt     DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  costs           TripCost[]
+  media           TripMedia[]
+  itineraries     Itinerary[]
+  events          TripEvent[]
+
+  @@index([status, startDate])
+  @@index([destination])
+}
+
+model TripCost {
+  id        String  @id @default(cuid())
+  tripId    String
+  trip      Trip    @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  category  String
+  amountInr Int
+  notes     String?
+}
+
+model TripMedia {
+  id        String    @id @default(cuid())
+  tripId    String
+  trip      Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  kind      MediaKind @default(GALLERY)
+  url       String
+  position  Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  @@index([tripId, position])
+}
+
+model PlannerRequest {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  preferences Json
+  cacheKey    String?
+  status      PlannerStatus @default(QUEUED)
+  error       String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  itineraries Itinerary[]
+
+  @@index([userId, createdAt])
+  @@index([cacheKey, status])
+}
+
+model Itinerary {
+  id               String          @id @default(cuid())
+  ownerUserId      String?
+  owner            User?           @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+  tripId           String?
+  trip             Trip?           @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  plannerRequestId String?
+  plannerRequest   PlannerRequest? @relation(fields: [plannerRequestId], references: [id], onDelete: Cascade)
+  source           ItinerarySource
+  style            String?
+  title            String
+  summary          String?
+  destination      String
+  daysCount        Int
+  totalCostMinInr  Int?
+  totalCostMaxInr  Int?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  days             ItineraryDay[]
+  guides           Guide[]
+
+  @@index([ownerUserId])
+  @@index([tripId])
+  @@index([plannerRequestId])
+}
+
+model ItineraryDay {
+  id          String    @id @default(cuid())
+  itineraryId String
+  itinerary   Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+  dayNumber   Int
+  title       String
+  notes       String?
+  stops       Stop[]
+
+  @@unique([itineraryId, dayNumber])
+}
+
+model Stop {
+  id                 String       @id @default(cuid())
+  dayId              String
+  day                ItineraryDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  placeId            String?
+  place              Place?       @relation(fields: [placeId], references: [id], onDelete: SetNull)
+  name               String
+  lat                Float?
+  lng                Float?
+  verified           Boolean      @default(false)
+  startTime          String?
+  durationMin        Int?
+  costEstimateInr    Int?
+  distanceKmFromPrev Float?
+  travelMinFromPrev  Int?
+  notes              String?
+  position           Int
+
+  @@index([dayId, position])
+}
+
+model Place {
+  id              String   @id @default(cuid())
+  queryKey        String   @unique
+  provider        String
+  externalPlaceId String?
+  name            String
+  lat             Float
+  lng             Float
+  category        String?
+  verifiedAt      DateTime
+  stops           Stop[]
+}
+
+model Guide {
+  id          String          @id @default(cuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itineraryId String
+  itinerary   Itinerary       @relation(fields: [itineraryId], references: [id])
+  title       String
+  visibility  GuideVisibility @default(PRIVATE)
+  shareToken  String?         @unique
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([userId])
+}
+
+model TripEvent {
+  id        String        @id @default(cuid())
+  tripId    String
+  trip      Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  type      TripEventType
+  createdAt DateTime      @default(now())
+
+  @@index([tripId, type, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
