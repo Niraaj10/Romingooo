@@ -6,6 +6,7 @@ import { UserProfileSection } from "@/components/profile";
 import { CreatorProfileView } from "@/components/profile/CreatorProfileView";
 import { AdminProfileView } from "@/components/profile/AdminProfileView";
 import { useAuthStore } from "@/store/useAuthStore";
+import { RipplePulseLoader } from "@/components/ui/ripple-pulse-loader";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -27,7 +28,8 @@ export default function ProfilePage() {
   if (!hasHydrated || !user) {
     return (
       <main className="flex min-h-screen w-full items-center justify-center bg-white dark:bg-[#0b0e14] text-[14px] text-[#8b919b]">
-        Loading your profile...
+        {/* Loading your profile... */}
+        <RipplePulseLoader />
       </main>
     );
   }
