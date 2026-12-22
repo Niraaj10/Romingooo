@@ -155,9 +155,9 @@ export default function AIPlannerSection({
   };
 
   return (
-    <main className="min-h-screen w-full bg-white dark:bg-[#0b0e14] text-[#0f141c] dark:text-[#eef0f4] font-sans antialiased">
+    <main className="min-h-screen w-full bg-white dark:bg-[#0b0e14] pt-24 sm:pt-28 text-[#0f141c] dark:text-[#eef0f4] font-sans antialiased">
       {/* Top Bar */}
-      <header className="mx-auto flex max-w-[1380px] items-center justify-between px-4 py-6 sm:px-8">
+      {/* <header className="mx-auto flex max-w-[1380px] items-center justify-between px-4 py-6 sm:px-8">
         <a
           href={homeHref}
           className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em] text-[#0f141c] dark:text-[#eef0f4]"
@@ -193,7 +193,7 @@ export default function AIPlannerSection({
             Home
           </a>
         </div>
-      </header>
+      </header> */}
 
       {/* Main Split Workspace */}
       <div className="mx-auto grid max-w-[1380px] grid-cols-1 gap-7 px-4 pb-24 sm:px-8 lg:grid-cols-12">
