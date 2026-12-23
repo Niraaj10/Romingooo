@@ -13,6 +13,7 @@ export const INITIAL_HOSTED_BATCHES: HostedBatch[] = [
     bookedSeats: 9,
     totalSeats: 12,
     status: "Filling Fast",
+    tripStatus: "PUBLISHED",
   },
   {
     id: "batch_02",
@@ -26,6 +27,7 @@ export const INITIAL_HOSTED_BATCHES: HostedBatch[] = [
     bookedSeats: 5,
     totalSeats: 12,
     status: "Live",
+    tripStatus: "PUBLISHED",
   },
   {
     id: "batch_03",
@@ -39,6 +41,7 @@ export const INITIAL_HOSTED_BATCHES: HostedBatch[] = [
     bookedSeats: 10,
     totalSeats: 10,
     status: "Sold Out",
+    tripStatus: "SOLD_OUT",
   },
 ];
 
