@@ -182,7 +182,7 @@ export default function HomeSection({
         compact={compact}
         reduced={reduced}
         loginHref={loginHref}
-        onGo={goSection}
+        // onGo={goSection}
       />
 
       <section className="hj-hero h-[90svh] mt-[75px] mx-3 rounded-3xl" data-spy="home" id="hj-home">
