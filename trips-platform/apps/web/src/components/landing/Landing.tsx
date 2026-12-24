@@ -26,6 +26,7 @@ import { TripSheet } from "./TripSheet";
 import type { RomingoooLandingProps, SheetRect } from "./types";
 import { useInView, useReducedMotion } from "./hook";
 import Footer from "./Footer";
+import { HowItWorksSection } from "./HowItWorksSection";
 
 export default function HomeSection({
   height = "100svh",
@@ -281,6 +282,10 @@ export default function HomeSection({
           />
         </div>
       </section>
+
+      
+      <HowItWorksSection plannerHref={plannerHref} tripsHref={tripsHref} />
+
 
       <section className="hj-about" data-spy="about" id="hj-about">
         <span className="hj-pill" data-rv="">
