@@ -27,6 +27,7 @@ import type { RomingoooLandingProps, SheetRect } from "./types";
 import { useInView, useReducedMotion } from "./hook";
 import Footer from "./Footer";
 import { HowItWorksSection } from "./HowItWorksSection";
+import BetaStatusPill from "./BetaStatusPill";
 
 export default function HomeSection({
   height = "100svh",
@@ -323,6 +324,8 @@ export default function HomeSection({
       </section>
 
       <Footer />
+
+      <BetaStatusPill />
 
       {sheet && (
         <TripSheet
