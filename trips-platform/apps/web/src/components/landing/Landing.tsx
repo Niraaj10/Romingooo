@@ -25,6 +25,7 @@ import { LANDING_CSS } from "./styles";
 import { TripSheet } from "./TripSheet";
 import type { RomingoooLandingProps, SheetRect } from "./types";
 import { useInView, useReducedMotion } from "./hook";
+import Footer from "./Footer";
 
 export default function HomeSection({
   height = "100svh",
@@ -316,31 +317,7 @@ export default function HomeSection({
         ))}
       </section>
 
-      <footer className="hj-foot" data-spy="contact" id="hj-contact">
-        <div>
-          <h5>
-            Your next journey,{" "}
-            <span className="hj-serif">planned or hosted.</span>
-          </h5>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
-            <a href={creatorHref}>
-              Become a Trip Creator
-              <Arrow />
-            </a>
-            <a
-              href={"mailto:" + email}
-              style={{ background: "var(--dark2)", color: "#fff" }}
-            >
-              {email}
-            </a>
-          </div>
-        </div>
-        <small>
-          {brand} — AI travel planner &amp; creator-led expeditions
-          <br />
-          Spiti · Meghalaya · Udaipur · Gokarna
-        </small>
-      </footer>
+      <Footer />
 
       {sheet && (
         <TripSheet
